@@ -11,6 +11,7 @@
  */
 #include "akiegui_widget.h"
 #include "akiegui_core.h"
+#include "akiegui_error.h"
 #include <string.h>
 
 #define MAX_WIDGETS 20
@@ -32,6 +33,26 @@ static uint8_t *g_backup_fb = NULL;
 */
 void AkieGUI_Widget_Init(void) {
     memset(&g_widget_list, 0, sizeof(g_widget_list));
+    dirty_min_x = 0xFFFF;
+    dirty_min_y = 0xFFFF;
+    dirty_max_x = 0;
+    dirty_max_y = 0;
+}
+
+/**
+  * @brief	Widget反初始化：释放背景备份并清空控件列表
+*/
+void AkieGUI_Widget_DeInit(void) {
+    if (g_backup_fb) {
+        AkieGUI_MemFree(g_backup_fb);
+        g_backup_fb = NULL;
+    }
+    AkieGUI_Widget_RemoveAll();
+    memset(&g_widget_list, 0, sizeof(g_widget_list));
+    dirty_min_x = 0xFFFF;
+    dirty_min_y = 0xFFFF;
+    dirty_max_x = 0;
+    dirty_max_y = 0;
 }
 
 /**
@@ -39,8 +60,14 @@ void AkieGUI_Widget_Init(void) {
   *	@param	widget: widget句柄
 */
 void AkieGUI_Widget_Add(AkieGUI_Widget_T *widget) {
-    if (!widget) return;
-    if (g_widget_list.count >= MAX_WIDGETS) return;
+    if (!widget) {
+        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        return;
+    }
+    if (g_widget_list.count >= MAX_WIDGETS) {
+        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        return;
+    }
     g_widget_list.widgets[g_widget_list.count++] = widget;
 }
 
@@ -48,7 +75,15 @@ void AkieGUI_Widget_Add(AkieGUI_Widget_T *widget) {
   * @brief	备份背景
 */
 void AkieGUI_BackupBackground(void) {
+    if (g_backup_fb) {
+        AkieGUI_MemFree(g_backup_fb);
+        g_backup_fb = NULL;
+    }
     g_backup_fb = (uint8_t*)AkieGUI_MemAlloc(g_akiegui.fb_size);
+    if (!g_backup_fb) {
+        AkieGUI_FatalError(AKIEGUI_ERR_MEMORY, AKIEGUI_ERR_CTX_TASK);
+        return;
+    }
     memcpy(g_backup_fb, AkieGUI_GetDrawFB(), g_akiegui.fb_size);
 }
 
@@ -56,6 +91,10 @@ void AkieGUI_BackupBackground(void) {
   * @brief	恢复背景
 */
 void AkieGUI_RestoreBackgroundArea(uint16_t x, uint16_t y, uint16_t w, uint16_t h) {
+    if (!g_backup_fb) {
+        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        return;
+    }
     uint32_t offset = (y * g_akiegui.fb_width + x) * (g_akiegui.fb_bpp / 8);
     AkieGUI_SendRegion(x, y, w, h, g_backup_fb + offset);
 }

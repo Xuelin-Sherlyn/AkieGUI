@@ -40,4 +40,7 @@ void AkieGUI_Button_SetColors(AkieGUI_Widget_T *btn,
                               uint32_t press_color
 );
 
+/* 重置按钮静态池（AkieGUI_Exit 内部使用） */
+void AkieGUI_Button_DeInit(void);
+
 #endif

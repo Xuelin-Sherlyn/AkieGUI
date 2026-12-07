@@ -47,12 +47,18 @@ AkieGUI_T g_akiegui = {
 };
 
 static AkieGUI_Widget_T *g_touch_down_widget = NULL;
+static uint8_t g_fb_owned = 0;   /* 帧缓冲是否由 FBInit 分配 */
 
 /**
  * @brief 初始化帧缓冲
- * @retval 0成功 -1失败
+ * @retval 0成功；负值失败
  */
 int AkieGUI_FBInit(void) {
+    if (g_akiegui.fb1) {
+        AkieGUI_NotifyError(AKIEGUI_ERR_INIT, AKIEGUI_ERR_CTX_TASK);
+        return -3;  /* 已初始化，避免重复分配 */
+    }
+
     /* 计算帧缓冲大小 */
     uint32_t bytes_per_pixel = AkieGUI_LCD_BPP / 8;
     if (bytes_per_pixel == 0) bytes_per_pixel = 2;  /* 默认RGB565 */
@@ -62,13 +68,18 @@ int AkieGUI_FBInit(void) {
     
     /* 分配缓冲区1 */
     g_akiegui.fb1 = (uint8_t*)AkieGUI_MemAllocAlign(fb_size, 32);
-    if (!g_akiegui.fb1) return -1;
+    if (!g_akiegui.fb1) {
+        AkieGUI_FatalError(AKIEGUI_ERR_MEMORY, AKIEGUI_ERR_CTX_TASK);
+        return -1;
+    }
     
     /* 分配缓冲区2（如果需要）*/
     if (AkieGUI_DOUBLE_BUFFER_MODE) {
         g_akiegui.fb2 = (uint8_t*)AkieGUI_MemAllocAlign(fb_size, 32);
         if (!g_akiegui.fb2) {
             AkieGUI_MemFree(g_akiegui.fb1);
+            g_akiegui.fb1 = NULL;
+            AkieGUI_FatalError(AKIEGUI_ERR_MEMORY, AKIEGUI_ERR_CTX_TASK);
             return -2;
         }
         g_akiegui.draw_fb = g_akiegui.fb1;
@@ -88,7 +99,34 @@ int AkieGUI_FBInit(void) {
     g_akiegui.screen_width = AkieGUI_LCD_WIDTH;
     g_akiegui.screen_height = AkieGUI_LCD_HEIGHT;
     g_akiegui.screen_bpp = AkieGUI_LCD_BPP;
+    g_fb_owned = 1;
     
+    return 0;
+}
+
+/**
+ * @brief 释放帧缓冲并清空显示状态
+ */
+int AkieGUI_FBDeInit(void) {
+    if (g_fb_owned) {
+        if (g_akiegui.fb1) AkieGUI_MemFree(g_akiegui.fb1);
+        if (g_akiegui.fb2) AkieGUI_MemFree(g_akiegui.fb2);
+    }
+
+    g_akiegui.fb1 = NULL;
+    g_akiegui.fb2 = NULL;
+    g_akiegui.draw_fb = NULL;
+    g_akiegui.disp_fb = NULL;
+    g_akiegui.fb_width = 0;
+    g_akiegui.fb_height = 0;
+    g_akiegui.fb_bpp = 0;
+    g_akiegui.fb_size = 0;
+    g_akiegui.double_buffer = 0;
+    g_akiegui.screen_width = 0;
+    g_akiegui.screen_height = 0;
+    g_akiegui.screen_bpp = 0;
+    g_touch_down_widget = NULL;
+    g_fb_owned = 0;
     return 0;
 }
 

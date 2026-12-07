@@ -36,4 +36,7 @@ void AkieGUI_Image_SetData(
     AkieGUI_Image_Info_T *img_info
 );
 
+/* 重置图片静态池（AkieGUI_Exit 内部使用） */
+void AkieGUI_Image_DeInit(void);
+
 #endif

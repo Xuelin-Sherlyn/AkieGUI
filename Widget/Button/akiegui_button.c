@@ -10,6 +10,7 @@
  * B站: https://space.bilibili.com/1815675515
  */
 #include "akiegui_button.h"
+#include "akiegui_error.h"
 #include "akiegui_color.h"
 #include "akiegui_draw.h"
 #include "akiegui_font_ascii.h"
@@ -102,7 +103,10 @@ AkieGUI_Widget_T* AkieGUI_Button_Create(
     uint32_t bg_color,
     uint32_t press_color
 ) {
-    if (g_button_count >= MAX_BUTTONS) return NULL;
+    if (g_button_count >= MAX_BUTTONS) {
+        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        return NULL;
+    }
     
     AkieGUI_Widget_T *widget = &g_buttons[g_button_count].btn;
     Button_Private *priv = &g_buttons[g_button_count].priv;
@@ -140,7 +144,10 @@ AkieGUI_Widget_T* AkieGUI_Button_Create(
   *	@param	font: 要使用的字体
 */
 void AkieGUI_Button_SetFont(AkieGUI_Widget_T *widget, pFONT *font) {
-    if (!widget || widget->type != AKIEGUI_WIDGET_BUTTON || !font) return;
+    if (!widget || widget->type != AKIEGUI_WIDGET_BUTTON || !font) {
+        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        return;
+    }
     
     Button_Private *priv = (Button_Private*)widget->priv;
     priv->font = font;
@@ -153,7 +160,10 @@ void AkieGUI_Button_SetFont(AkieGUI_Widget_T *widget, pFONT *font) {
   *	@param	text: 目标按钮要修改到的文本
 */
 void AkieGUI_Button_SetText(AkieGUI_Widget_T *widget, const char *text) {
-    if (!widget || widget->type != AKIEGUI_WIDGET_BUTTON || !text) return;
+    if (!widget || widget->type != AKIEGUI_WIDGET_BUTTON || !text) {
+        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        return;
+    }
     
     Button_Private *priv = (Button_Private*)widget->priv;
     strncpy(priv->text, text, sizeof(priv->text) - 1);
@@ -174,11 +184,18 @@ void AkieGUI_Button_SetColors(
     uint32_t bg_color,
     uint32_t press_color
 ) {
-    if (!widget || widget->type != AKIEGUI_WIDGET_BUTTON) return;
+    if (!widget || widget->type != AKIEGUI_WIDGET_BUTTON) {
+        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        return;
+    }
     
     Button_Private *priv = (Button_Private*)widget->priv;
     priv->text_color = akiegui_argb888_to_native(text_color);
     priv->bg_color = akiegui_argb888_to_native(bg_color);
     priv->press_color = akiegui_argb888_to_native(press_color);
     widget->dirty = 1;
+}
+
+void AkieGUI_Button_DeInit(void) {
+    g_button_count = 0;
 }

@@ -140,7 +140,14 @@ AkieGUI_Widget_T* AkieGUI_Label_Create(
     uint32_t bg_color,
     pFONT *font
 ) {
-    if (g_label_count >= MAX_LABELS) return NULL;
+    if (!font) {
+        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        return NULL;
+    }
+    if (g_label_count >= MAX_LABELS) {
+        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        return NULL;
+    }
     
     AkieGUI_Widget_T *widget = &g_labels[g_label_count].label;
     Label_Private *priv = &g_labels[g_label_count].priv;
@@ -198,7 +205,14 @@ AkieGUI_Widget_T* AkieGUI_Label_Create_Chinese(
     pFONT *ascii_font,
     pFONT *ch_font
 ) {
-    if (g_label_count >= MAX_LABELS) return NULL;
+    if (!ascii_font || !ch_font) {
+        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        return NULL;
+    }
+    if (g_label_count >= MAX_LABELS) {
+        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        return NULL;
+    }
     
     AkieGUI_Widget_T *widget = &g_labels[g_label_count].label;
     Label_Private *priv = &g_labels[g_label_count].priv;
@@ -240,7 +254,10 @@ AkieGUI_Widget_T* AkieGUI_Label_Create_Chinese(
   * @param  text: 标签文本
 */
 void AkieGUI_Label_SetText(AkieGUI_Widget_T *widget, const char *text) {
-    if (!widget || widget->type != AKIEGUI_WIDGET_LABEL || !text) return;
+    if (!widget || widget->type != AKIEGUI_WIDGET_LABEL || !text) {
+        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        return;
+    }
     
     Label_Private *priv = (Label_Private*)widget->priv;
     strncpy(priv->text, text, sizeof(priv->text) - 1);
@@ -262,7 +279,10 @@ void AkieGUI_Label_SetText(AkieGUI_Widget_T *widget, const char *text) {
   * @param  text: 标签文本
 */
 void AkieGUI_Label_SetText_Chinese(AkieGUI_Widget_T *widget, const char *text) {
-    if (!widget || widget->type != AKIEGUI_WIDGET_LABEL || !text) return;
+    if (!widget || widget->type != AKIEGUI_WIDGET_LABEL || !text) {
+        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        return;
+    }
     
     Label_Private *priv = (Label_Private*)widget->priv;
     strncpy(priv->text, text, sizeof(priv->text) - 1);
@@ -280,7 +300,10 @@ void AkieGUI_Label_SetText_Chinese(AkieGUI_Widget_T *widget, const char *text) {
   * @param  text_color: 标签文本颜色
 */
 void AkieGUI_Label_SetColor(AkieGUI_Widget_T *widget, uint32_t text_color) {
-    if (!widget || widget->type != AKIEGUI_WIDGET_LABEL) return;
+    if (!widget || widget->type != AKIEGUI_WIDGET_LABEL) {
+        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        return;
+    }
     
     Label_Private *priv = (Label_Private*)widget->priv;
     priv->text_color = akiegui_argb888_to_native(text_color);
@@ -293,7 +316,10 @@ void AkieGUI_Label_SetColor(AkieGUI_Widget_T *widget, uint32_t text_color) {
   * @param  bg_color: 标签背景颜色
 */
 void AkieGUI_Label_SetBgColor(AkieGUI_Widget_T *widget, uint32_t bg_color) {
-    if (!widget || widget->type != AKIEGUI_WIDGET_LABEL) return;
+    if (!widget || widget->type != AKIEGUI_WIDGET_LABEL) {
+        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        return;
+    }
     
     Label_Private *priv = (Label_Private*)widget->priv;
     priv->bg_color = akiegui_argb888_to_native(bg_color);
@@ -303,4 +329,8 @@ void AkieGUI_Label_SetBgColor(AkieGUI_Widget_T *widget, uint32_t bg_color) {
     priv->transparent = ((bg_color >> 24) == 0);
 #endif
     widget->dirty = 1;
+}
+
+void AkieGUI_Label_DeInit(void) {
+    g_label_count = 0;
 }

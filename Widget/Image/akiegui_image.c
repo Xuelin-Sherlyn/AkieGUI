@@ -10,6 +10,7 @@
  * B站: https://space.bilibili.com/1815675515
  */
 #include "akiegui_image.h"
+#include "akiegui_error.h"
 #include "akiegui_color.h"
 #include "akiegui_draw.h"
 #include <string.h>
@@ -174,7 +175,10 @@ AkieGUI_Widget_T* AkieGUI_Image_Create(
     uint16_t w, uint16_t h,
     AkieGUI_Image_Info_T *img_info
 ) {
-    if (g_image_count >= MAX_IMAGES) return NULL;
+    if (g_image_count >= MAX_IMAGES) {
+        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        return NULL;
+    }
     
     AkieGUI_Widget_T *widget = &g_images[g_image_count].widget;
     Image_Private *priv = &g_images[g_image_count].priv;
@@ -217,7 +221,10 @@ void AkieGUI_Image_SetData(
     AkieGUI_Widget_T *widget,
     AkieGUI_Image_Info_T *img_info
 ) {
-    if (!widget || widget->type != AKIEGUI_WIDGET_IMAGE || !img_info) return;
+    if (!widget || widget->type != AKIEGUI_WIDGET_IMAGE || !img_info) {
+        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        return;
+    }
     
     Image_Private *priv = (Image_Private*)widget->priv;
     memcpy(&priv->img_info, img_info, sizeof(AkieGUI_Image_Info_T));
@@ -229,4 +236,8 @@ void AkieGUI_Image_SetData(
     }
     
     widget->dirty = 1;
+}
+
+void AkieGUI_Image_DeInit(void) {
+    g_image_count = 0;
 }

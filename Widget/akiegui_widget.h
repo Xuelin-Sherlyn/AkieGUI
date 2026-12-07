@@ -63,6 +63,7 @@ typedef struct AkieGUI_Widget {
 
 /* 控件管理器 */
 void AkieGUI_Widget_Init(void);
+void AkieGUI_Widget_DeInit(void);
 void AkieGUI_Widget_Add(AkieGUI_Widget_T *widget);
 void AkieGUI_BackupBackground(void);
 void AkieGUI_Widget_Remove(AkieGUI_Widget_T *widget);

@@ -10,6 +10,7 @@
  * B站: https://space.bilibili.com/1815675515
  */
 #include "akiegui_progress.h"
+#include "akiegui_error.h"
 #include "akiegui_color.h"
 #include "akiegui_draw.h"
 #include <stdint.h>
@@ -87,7 +88,10 @@ AkieGUI_Widget_T* AkieGUI_Progress_Create(
     uint32_t bg_color,
     uint32_t bar_color
 ) {
-    if (g_progress_count >= MAX_PROGRESS) return NULL;
+    if (g_progress_count >= MAX_PROGRESS) {
+        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        return NULL;
+    }
 
     AkieGUI_Widget_T *widget = &g_progresses[g_progress_count].widget;
     Progress_Private *priv = &g_progresses[g_progress_count].priv;
@@ -118,7 +122,10 @@ AkieGUI_Widget_T* AkieGUI_Progress_Create(
 }
 
 void AkieGUI_Progress_SetValue(AkieGUI_Widget_T *widget, uint16_t value) {
-    if (!widget || widget->type != AKIEGUI_WIDGET_PROGRESS) return;
+    if (!widget || widget->type != AKIEGUI_WIDGET_PROGRESS) {
+        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        return;
+    }
     Progress_Private *priv = (Progress_Private*)widget->priv;
     if (value > priv->max) value = priv->max;
     if (priv->value == value) return;
@@ -127,7 +134,10 @@ void AkieGUI_Progress_SetValue(AkieGUI_Widget_T *widget, uint16_t value) {
 }
 
 void AkieGUI_Progress_SetMax(AkieGUI_Widget_T *widget, uint16_t max) {
-    if (!widget || widget->type != AKIEGUI_WIDGET_PROGRESS) return;
+    if (!widget || widget->type != AKIEGUI_WIDGET_PROGRESS) {
+        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        return;
+    }
     Progress_Private *priv = (Progress_Private*)widget->priv;
     if (max == 0) return;
     priv->max = max;
@@ -136,7 +146,10 @@ void AkieGUI_Progress_SetMax(AkieGUI_Widget_T *widget, uint16_t max) {
 }
 
 void AkieGUI_Progress_SetColor(AkieGUI_Widget_T *widget, uint32_t bar_color) {
-    if (!widget || widget->type != AKIEGUI_WIDGET_PROGRESS) return;
+    if (!widget || widget->type != AKIEGUI_WIDGET_PROGRESS) {
+        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        return;
+    }
     Progress_Private *priv = (Progress_Private*)widget->priv;
     if (priv->bar_color == bar_color) return;
     priv->bar_color = bar_color;
@@ -147,10 +160,17 @@ void AkieGUI_Progress_ShowPercent(AkieGUI_Widget_T *widget,
                                   uint8_t enable,
                                   pFONT *font,
                                   uint32_t text_color) {
-    if (!widget || widget->type != AKIEGUI_WIDGET_PROGRESS) return;
+    if (!widget || widget->type != AKIEGUI_WIDGET_PROGRESS) {
+        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        return;
+    }
     Progress_Private *priv = (Progress_Private*)widget->priv;
     priv->show_percent = enable;
     priv->font = font;
     priv->text_color = akiegui_argb888_to_native(text_color);
     widget->dirty = 1;
+}
+
+void AkieGUI_Progress_DeInit(void) {
+    g_progress_count = 0;
 }
