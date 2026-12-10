@@ -61,11 +61,11 @@ void AkieGUI_Widget_DeInit(void) {
 */
 void AkieGUI_Widget_Add(AkieGUI_Widget_T *widget) {
     if (!widget) {
-        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
         return;
     }
     if (g_widget_list.count >= MAX_WIDGETS) {
-        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
         return;
     }
     g_widget_list.widgets[g_widget_list.count++] = widget;
@@ -81,7 +81,7 @@ void AkieGUI_BackupBackground(void) {
     }
     g_backup_fb = (uint8_t*)AkieGUI_MemAlloc(g_akiegui.fb_size);
     if (!g_backup_fb) {
-        AkieGUI_FatalError(AKIEGUI_ERR_MEMORY, AKIEGUI_ERR_CTX_TASK);
+        AKIEGUI_FATAL_ERROR(AKIEGUI_ERR_MEMORY, AKIEGUI_ERR_CTX_TASK);
         return;
     }
     memcpy(g_backup_fb, AkieGUI_GetDrawFB(), g_akiegui.fb_size);
@@ -92,7 +92,7 @@ void AkieGUI_BackupBackground(void) {
 */
 void AkieGUI_RestoreBackgroundArea(uint16_t x, uint16_t y, uint16_t w, uint16_t h) {
     if (!g_backup_fb) {
-        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
         return;
     }
     uint32_t offset = (y * g_akiegui.fb_width + x) * (g_akiegui.fb_bpp / 8);

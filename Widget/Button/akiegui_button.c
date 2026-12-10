@@ -104,7 +104,7 @@ AkieGUI_Widget_T* AkieGUI_Button_Create(
     uint32_t press_color
 ) {
     if (g_button_count >= MAX_BUTTONS) {
-        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
         return NULL;
     }
     
@@ -145,7 +145,7 @@ AkieGUI_Widget_T* AkieGUI_Button_Create(
 */
 void AkieGUI_Button_SetFont(AkieGUI_Widget_T *widget, pFONT *font) {
     if (!widget || widget->type != AKIEGUI_WIDGET_BUTTON || !font) {
-        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
         return;
     }
     
@@ -161,7 +161,7 @@ void AkieGUI_Button_SetFont(AkieGUI_Widget_T *widget, pFONT *font) {
 */
 void AkieGUI_Button_SetText(AkieGUI_Widget_T *widget, const char *text) {
     if (!widget || widget->type != AKIEGUI_WIDGET_BUTTON || !text) {
-        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
         return;
     }
     
@@ -185,7 +185,7 @@ void AkieGUI_Button_SetColors(
     uint32_t press_color
 ) {
     if (!widget || widget->type != AKIEGUI_WIDGET_BUTTON) {
-        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
         return;
     }
     

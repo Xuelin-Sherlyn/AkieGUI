@@ -141,11 +141,11 @@ AkieGUI_Widget_T* AkieGUI_Label_Create(
     pFONT *font
 ) {
     if (!font) {
-        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
         return NULL;
     }
     if (g_label_count >= MAX_LABELS) {
-        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
         return NULL;
     }
     
@@ -206,11 +206,11 @@ AkieGUI_Widget_T* AkieGUI_Label_Create_Chinese(
     pFONT *ch_font
 ) {
     if (!ascii_font || !ch_font) {
-        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
         return NULL;
     }
     if (g_label_count >= MAX_LABELS) {
-        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
         return NULL;
     }
     
@@ -255,7 +255,7 @@ AkieGUI_Widget_T* AkieGUI_Label_Create_Chinese(
 */
 void AkieGUI_Label_SetText(AkieGUI_Widget_T *widget, const char *text) {
     if (!widget || widget->type != AKIEGUI_WIDGET_LABEL || !text) {
-        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
         return;
     }
     
@@ -280,7 +280,7 @@ void AkieGUI_Label_SetText(AkieGUI_Widget_T *widget, const char *text) {
 */
 void AkieGUI_Label_SetText_Chinese(AkieGUI_Widget_T *widget, const char *text) {
     if (!widget || widget->type != AKIEGUI_WIDGET_LABEL || !text) {
-        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
         return;
     }
     
@@ -301,7 +301,7 @@ void AkieGUI_Label_SetText_Chinese(AkieGUI_Widget_T *widget, const char *text) {
 */
 void AkieGUI_Label_SetColor(AkieGUI_Widget_T *widget, uint32_t text_color) {
     if (!widget || widget->type != AKIEGUI_WIDGET_LABEL) {
-        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
         return;
     }
     
@@ -317,7 +317,7 @@ void AkieGUI_Label_SetColor(AkieGUI_Widget_T *widget, uint32_t text_color) {
 */
 void AkieGUI_Label_SetBgColor(AkieGUI_Widget_T *widget, uint32_t bg_color) {
     if (!widget || widget->type != AKIEGUI_WIDGET_LABEL) {
-        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
         return;
     }
     

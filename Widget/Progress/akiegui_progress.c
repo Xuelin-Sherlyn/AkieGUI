@@ -89,7 +89,7 @@ AkieGUI_Widget_T* AkieGUI_Progress_Create(
     uint32_t bar_color
 ) {
     if (g_progress_count >= MAX_PROGRESS) {
-        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
         return NULL;
     }
 
@@ -123,7 +123,7 @@ AkieGUI_Widget_T* AkieGUI_Progress_Create(
 
 void AkieGUI_Progress_SetValue(AkieGUI_Widget_T *widget, uint16_t value) {
     if (!widget || widget->type != AKIEGUI_WIDGET_PROGRESS) {
-        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
         return;
     }
     Progress_Private *priv = (Progress_Private*)widget->priv;
@@ -135,7 +135,7 @@ void AkieGUI_Progress_SetValue(AkieGUI_Widget_T *widget, uint16_t value) {
 
 void AkieGUI_Progress_SetMax(AkieGUI_Widget_T *widget, uint16_t max) {
     if (!widget || widget->type != AKIEGUI_WIDGET_PROGRESS) {
-        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
         return;
     }
     Progress_Private *priv = (Progress_Private*)widget->priv;
@@ -147,7 +147,7 @@ void AkieGUI_Progress_SetMax(AkieGUI_Widget_T *widget, uint16_t max) {
 
 void AkieGUI_Progress_SetColor(AkieGUI_Widget_T *widget, uint32_t bar_color) {
     if (!widget || widget->type != AKIEGUI_WIDGET_PROGRESS) {
-        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
         return;
     }
     Progress_Private *priv = (Progress_Private*)widget->priv;
@@ -161,7 +161,7 @@ void AkieGUI_Progress_ShowPercent(AkieGUI_Widget_T *widget,
                                   pFONT *font,
                                   uint32_t text_color) {
     if (!widget || widget->type != AKIEGUI_WIDGET_PROGRESS) {
-        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
         return;
     }
     Progress_Private *priv = (Progress_Private*)widget->priv;

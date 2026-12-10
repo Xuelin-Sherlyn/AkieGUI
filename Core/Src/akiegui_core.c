@@ -55,7 +55,7 @@ static uint8_t g_fb_owned = 0;   /* 帧缓冲是否由 FBInit 分配 */
  */
 int AkieGUI_FBInit(void) {
     if (g_akiegui.fb1) {
-        AkieGUI_NotifyError(AKIEGUI_ERR_INIT, AKIEGUI_ERR_CTX_TASK);
+        AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_INIT, AKIEGUI_ERR_CTX_TASK);
         return -3;  /* 已初始化，避免重复分配 */
     }
 
@@ -69,7 +69,7 @@ int AkieGUI_FBInit(void) {
     /* 分配缓冲区1 */
     g_akiegui.fb1 = (uint8_t*)AkieGUI_MemAllocAlign(fb_size, 32);
     if (!g_akiegui.fb1) {
-        AkieGUI_FatalError(AKIEGUI_ERR_MEMORY, AKIEGUI_ERR_CTX_TASK);
+        AKIEGUI_FATAL_ERROR(AKIEGUI_ERR_MEMORY, AKIEGUI_ERR_CTX_TASK);
         return -1;
     }
     
@@ -79,7 +79,7 @@ int AkieGUI_FBInit(void) {
         if (!g_akiegui.fb2) {
             AkieGUI_MemFree(g_akiegui.fb1);
             g_akiegui.fb1 = NULL;
-            AkieGUI_FatalError(AKIEGUI_ERR_MEMORY, AKIEGUI_ERR_CTX_TASK);
+            AKIEGUI_FATAL_ERROR(AKIEGUI_ERR_MEMORY, AKIEGUI_ERR_CTX_TASK);
             return -2;
         }
         g_akiegui.draw_fb = g_akiegui.fb1;

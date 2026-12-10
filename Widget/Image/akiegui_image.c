@@ -176,7 +176,7 @@ AkieGUI_Widget_T* AkieGUI_Image_Create(
     AkieGUI_Image_Info_T *img_info
 ) {
     if (g_image_count >= MAX_IMAGES) {
-        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
         return NULL;
     }
     
@@ -222,7 +222,7 @@ void AkieGUI_Image_SetData(
     AkieGUI_Image_Info_T *img_info
 ) {
     if (!widget || widget->type != AKIEGUI_WIDGET_IMAGE || !img_info) {
-        AkieGUI_NotifyError(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
         return;
     }
     

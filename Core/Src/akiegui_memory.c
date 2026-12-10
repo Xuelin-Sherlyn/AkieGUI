@@ -42,7 +42,7 @@ int AkieGUI_MemInit(void *start, uint32_t size) {
     /* 检查FreeRTOS堆是否已初始化 */
     #ifdef xPortGetFreeHeapSize
     if (xPortGetFreeHeapSize() == 0) {
-        AkieGUI_NotifyError(AKIEGUI_ERR_INIT, AKIEGUI_ERR_CTX_TASK);
+        AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_INIT, AKIEGUI_ERR_CTX_TASK);
         return -1;  /* FreeRTOS堆未初始化 */
     }
     #endif
@@ -52,7 +52,7 @@ int AkieGUI_MemInit(void *start, uint32_t size) {
     /* 裸机版本：原有初始化代码 */
     if (g_mem_inited) return 0;
     if (!start || size < sizeof(AkieGUI_Mem_Block_T) + AkieGUI_ALIGN) {
-        AkieGUI_NotifyError(AKIEGUI_ERR_INIT, AKIEGUI_ERR_CTX_TASK);
+        AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_INIT, AKIEGUI_ERR_CTX_TASK);
         return -1;  /* 内存池太小 */
     }
 
