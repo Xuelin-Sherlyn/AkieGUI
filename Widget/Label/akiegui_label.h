@@ -17,8 +17,7 @@
 #include "akiegui_widget.h"
 
 /* 创建标签 */
-AkieGUI_Widget_T* AkieGUI_Label_Create(
-    uint16_t x, uint16_t y,
+AkieGUI_Widget_T* AkieGUI_Label_Create(    uint16_t x, uint16_t y,
     const char *text,
     uint32_t text_color,    /* RGB888 例如 0xFFFFFF */
     uint32_t bg_color,      /* RGB888 例如 0x000000，0xFFFF00=透明 */
@@ -46,5 +45,8 @@ void AkieGUI_Label_SetColor(AkieGUI_Widget_T *label, uint32_t text_color);
 
 /* 设置标签背景色 */
 void AkieGUI_Label_SetBgColor(AkieGUI_Widget_T *label, uint32_t bg_color);
+
+/* 重置标签静态池（AkieGUI_Exit 内部使用） */
+void AkieGUI_Label_DeInit(void);
 
 #endif
