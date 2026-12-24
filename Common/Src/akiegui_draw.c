@@ -5,13 +5,44 @@
  *
  * 图形绘制部分
  *
+ * 所有绘制入口都先裁剪到 g_akiegui.fb_width/fb_height 范围内，
+ * 任何超出屏幕的坐标都不会写越帧缓冲（Issue 0002）。
+ *
  * 许可证: Apache 2.0
  * 联系方式: xuelin-sherlyn@outlook.com
  * B站: https://space.bilibili.com/1815675515
+ * 修改部分: 量子白羊 <2829478110@qq.com>
  */
 #include "akiegui_draw.h"
 #include "akiegui_color.h"
+
 #include <string.h>
+
+/* 把矩形裁剪到当前帧缓冲可见区域；返回 1 表示仍有可见像素。 */
+static int akiegui_clip_rect(uint16_t *x, uint16_t *y, uint16_t *w, uint16_t *h) {
+    uint32_t fb_w = g_akiegui.fb_width;
+    uint32_t fb_h = g_akiegui.fb_height;
+    uint32_t x0, y0, x1, y1;
+
+    if (x == NULL || y == NULL || w == NULL || h == NULL) return 0;
+    if (fb_w == 0u || fb_h == 0u || *w == 0u || *h == 0u) return 0;
+
+    x0 = *x;
+    y0 = *y;
+    if (x0 >= fb_w || y0 >= fb_h) return 0;
+
+    x1 = x0 + *w;
+    y1 = y0 + *h;
+    if (x1 > fb_w) x1 = fb_w;
+    if (y1 > fb_h) y1 = fb_h;
+    if (x1 <= x0 || y1 <= y0) return 0;
+
+    *x = (uint16_t)x0;
+    *y = (uint16_t)y0;
+    *w = (uint16_t)(x1 - x0);
+    *h = (uint16_t)(y1 - y0);
+    return 1;
+}
 
 /**
   * @brief	矩形绘制
@@ -22,32 +53,36 @@
   *	@param	h: 矩形高度
   *	@param	color: 矩形颜色
 */
-
 void akiegui_draw_rect(
     void *fb,
     uint16_t x, uint16_t y,
     uint16_t w, uint16_t h,
     akiegui_color_t color
 ) {
-    uint16_t fb_width = g_akiegui.fb_width;
-    
+    uint32_t fb_width = g_akiegui.fb_width;
+    uint16_t cx = x, cy = y, cw = w, ch = h;
+    uint32_t row, col;
+
+    if (fb == NULL) return;
+    if (!akiegui_clip_rect(&cx, &cy, &cw, &ch)) return;
+
 #if AkieGUI_LCD_BPP == 16
-    uint16_t *fb16 = (uint16_t*)fb;
-    for (uint16_t row = 0; row < h; row++) {
-        uint32_t base = (y + row) * fb_width + x;
-        for (uint16_t col = 0; col < w; col++) {
-            fb16[base + col] = color;
+    uint16_t *fb16 = (uint16_t *)fb;
+    for (row = 0; row < ch; row++) {
+        uint16_t *dst = fb16 + (uint32_t)(cy + row) * fb_width + cx;
+        for (col = 0; col < cw; col++) {
+            dst[col] = color;
         }
     }
 #elif AkieGUI_LCD_BPP == 24 || AkieGUI_LCD_BPP == 32
-    uint32_t *fb32 = (uint32_t*)fb;
-    for (uint16_t row = 0; row < h; row++) {
-        uint32_t base = (y + row) * fb_width + x;
-        for (uint16_t col = 0; col < w; col++) {
+    uint32_t *fb32 = (uint32_t *)fb;
+    for (row = 0; row < ch; row++) {
+        uint32_t *dst = fb32 + (uint32_t)(cy + row) * fb_width + cx;
+        for (col = 0; col < cw; col++) {
 #if AkieGUI_LCD_BPP == 32 && AKIEGUI_ENABLE_BLEND
-            fb32[base + col] = alpha_blend(fb32[base + col], color);
+            dst[col] = alpha_blend(dst[col], color);
 #else
-            fb32[base + col] = color;
+            dst[col] = color;
 #endif
         }
     }
@@ -74,26 +109,41 @@ void akiegui_draw_char(
     uint8_t transparent,
     pFONT *font
 ) {
-    if (!font || !font->pTable || ch < 32 || ch > 126) return;
-    if (x >= g_akiegui.fb_width || y >= g_akiegui.fb_height) return;
-    
-    uint16_t fb_width = g_akiegui.fb_width;
-    uint16_t offset = (ch - 32) * font->Sizes;
-    uint8_t bytes_per_row = (font->Width + 7) / 8;
-    
+    uint32_t fb_width = g_akiegui.fb_width;
+    uint32_t fb_height = g_akiegui.fb_height;
+    uint16_t rows, cols;
+    uint16_t bytes_per_row;
+    uint16_t glyph_offset;
+    uint16_t row, byte_idx, bit;
+
+    if (fb == NULL || font == NULL || font->pTable == NULL) return;
+    if (ch < 32 || ch > 126) return;
+    if (font->Width == 0u || font->Height == 0u || font->Sizes == 0u) return;
+    if (fb_width == 0u || fb_height == 0u) return;
+    if (x >= fb_width || y >= fb_height) return;
+
+    rows = font->Height;
+    cols = font->Width;
+    if ((uint32_t)x + cols > fb_width) cols = (uint16_t)(fb_width - x);
+    if ((uint32_t)y + rows > fb_height) rows = (uint16_t)(fb_height - y);
+    if (cols == 0u || rows == 0u) return;
+
+    glyph_offset = (uint16_t)((uint16_t)(ch - 32) * font->Sizes);
+    bytes_per_row = (uint16_t)((font->Width + 7u) / 8u);
+
 #if AkieGUI_LCD_BPP == 16
-    uint16_t *fb16 = (uint16_t*)fb;
-    for (uint8_t row = 0; row < font->Height; row++) {
-        for (uint8_t byte = 0; byte < bytes_per_row; byte++) {
-            uint8_t data = font->pTable[offset + row * bytes_per_row + byte];
-            uint8_t start_col = byte * 8;
-            
-            for (uint8_t bit = 0; bit < 8; bit++) {
-                uint8_t col = start_col + bit;
-                if (col >= font->Width) break;
-                
-                uint32_t fb_index = (y + row) * fb_width + (x + col);
-                if (data & (1 << (7 - bit))) {
+    uint16_t *fb16 = (uint16_t *)fb;
+    for (row = 0; row < rows; row++) {
+        for (byte_idx = 0; byte_idx < bytes_per_row; byte_idx++) {
+            uint8_t data = font->pTable[glyph_offset + row * bytes_per_row + byte_idx];
+            uint16_t start_col = (uint16_t)(byte_idx * 8u);
+
+            for (bit = 0; bit < 8u; bit++) {
+                uint16_t col = (uint16_t)(start_col + bit);
+                uint32_t fb_index;
+                if (col >= cols) break;
+                fb_index = (uint32_t)(y + row) * fb_width + (uint32_t)(x + col);
+                if (data & (1u << (7u - bit))) {
                     fb16[fb_index] = color;
                 } else if (!transparent) {
                     fb16[fb_index] = bg_color;
@@ -102,18 +152,18 @@ void akiegui_draw_char(
         }
     }
 #elif AkieGUI_LCD_BPP == 24 || AkieGUI_LCD_BPP == 32
-    uint32_t *fb32 = (uint32_t*)fb;
-    for (uint8_t row = 0; row < font->Height; row++) {
-        for (uint8_t byte = 0; byte < bytes_per_row; byte++) {
-            uint8_t data = font->pTable[offset + row * bytes_per_row + byte];
-            uint8_t start_col = byte * 8;
-            
-            for (uint8_t bit = 0; bit < 8; bit++) {
-                uint8_t col = start_col + bit;
-                if (col >= font->Width) break;
-                
-                uint32_t fb_index = (y + row) * fb_width + (x + col);
-                if (data & (1 << (7 - bit))) {
+    uint32_t *fb32 = (uint32_t *)fb;
+    for (row = 0; row < rows; row++) {
+        for (byte_idx = 0; byte_idx < bytes_per_row; byte_idx++) {
+            uint8_t data = font->pTable[glyph_offset + row * bytes_per_row + byte_idx];
+            uint16_t start_col = (uint16_t)(byte_idx * 8u);
+
+            for (bit = 0; bit < 8u; bit++) {
+                uint16_t col = (uint16_t)(start_col + bit);
+                uint32_t fb_index;
+                if (col >= cols) break;
+                fb_index = (uint32_t)(y + row) * fb_width + (uint32_t)(x + col);
+                if (data & (1u << (7u - bit))) {
 #if AkieGUI_LCD_BPP == 32 && AKIEGUI_ENABLE_BLEND
                     fb32[fb_index] = alpha_blend(fb32[fb_index], color);
 #else
@@ -151,44 +201,58 @@ void akiegui_draw_chinese_char(
     akiegui_color_t bg_color,
     uint8_t transparent,
     pFONT *font                 /* 中文字体 */
-){
-    if (ch == NULL || font == NULL) return;
-    if (x >= g_akiegui.fb_width || y >= g_akiegui.fb_height) return;
-    // 字符编码到字库索引的映射
+) {
+    uint32_t fb_width = g_akiegui.fb_width;
+    uint32_t fb_height = g_akiegui.fb_height;
     uint16_t char_index = 0;
-    uint16_t fb_index = 0;
+    uint16_t scan = 0;
+    uint16_t rows, cols;
+    uint16_t bytes_per_row;
+    uint16_t row, byte_idx, bit;
+    const uint8_t *char_data;
+
+    if (fb == NULL || ch == NULL || font == NULL || font->pTable == NULL) return;
+    if (font->Width == 0u || font->Height == 0u || font->Sizes == 0u) return;
+    if (font->Table_Rows < 2u) return;
+    if (fb_width == 0u || fb_height == 0u) return;
+    if (x >= fb_width || y >= fb_height) return;
+
+    /* 在字库中线性查找 GB2312 编码。字库每个字形占两行（位图行 + 编码行），
+     * 因此编码行索引为 fb_index+1，步进 2。读取前先做表尾检查。 */
+    while (1) {
+        if ((uint32_t)(scan + 1u) >= font->Table_Rows) return;
+        if (*(font->pTable + (uint32_t)(scan + 1u) * font->Sizes + 0u) == (uint8_t)ch[0] &&
+            *(font->pTable + (uint32_t)(scan + 1u) * font->Sizes + 1u) == (uint8_t)ch[1]) {
+            char_index = scan;
+            break;
+        }
+        scan = (uint16_t)(scan + 2u);
+        if (scan >= font->Table_Rows) return;
+    }
+
+    char_data = font->pTable + (uint32_t)char_index * font->Sizes;
+    bytes_per_row = (uint16_t)((font->Width + 7u) / 8u);
+
+    rows = font->Height;
+    cols = font->Width;
+    if ((uint32_t)x + cols > fb_width) cols = (uint16_t)(fb_width - x);
+    if ((uint32_t)y + rows > fb_height) rows = (uint16_t)(fb_height - y);
+    if (cols == 0u || rows == 0u) return;
+
 #if AkieGUI_LCD_BPP == 16
-    uint16_t *fb16 = (uint16_t*)fb;
-    while(1)
-	{		
-		// 通过对比数组中的汉字编码，定位字模地址
-		if ( *(font->pTable + (fb_index+1)*font->Sizes + 0)==(uint8_t)*ch && *(font->pTable + (fb_index+1)*font->Sizes + 1)==(uint8_t)*(ch+1) )
-		{
-		  char_index=fb_index;	// 字模地址偏移
-		  break;
-		}				
-		fb_index+=2;	// 每个中文字符占两字节
-
-		if(fb_index >= font->Table_Rows)	return;	// 字模列表没这个字
-	}
-    fb_index = 0;
-    // 计算字模数据偏移量
-    const uint8_t* char_data = font->pTable + char_index * font->Sizes;
-    // 计算每行需要的字节数
-    uint8_t bytes_per_row = (font->Width + 7) / 8;
-    // 遍历每一行
-    for (uint8_t row = 0; row < font->Height; row++) {
-        for (uint8_t byte_idx = 0; byte_idx < bytes_per_row; byte_idx++) {
+    uint16_t *fb16 = (uint16_t *)fb;
+    for (row = 0; row < rows; row++) {
+        for (byte_idx = 0; byte_idx < bytes_per_row; byte_idx++) {
             uint8_t line_byte = char_data[row * bytes_per_row + byte_idx];
-            uint8_t start_col = byte_idx * 8;
+            uint16_t start_col = (uint16_t)(byte_idx * 8u);
 
-            for (uint8_t bit = 0; bit < 8; bit++) {
-                uint8_t col = start_col + bit;
-                if (col >= font->Width) break;
-
-                fb_index = (y + row) * g_akiegui.fb_width + (x + col);
-                if (line_byte & (1 << (7 - bit))) {
-                   fb16[fb_index] = color;
+            for (bit = 0; bit < 8u; bit++) {
+                uint16_t col = (uint16_t)(start_col + bit);
+                uint32_t fb_index;
+                if (col >= cols) break;
+                fb_index = (uint32_t)(y + row) * fb_width + (uint32_t)(x + col);
+                if (line_byte & (1u << (7u - bit))) {
+                    fb16[fb_index] = color;
                 } else if (!transparent) {
                     fb16[fb_index] = bg_color;
                 }
@@ -196,35 +260,18 @@ void akiegui_draw_chinese_char(
         }
     }
 #elif AkieGUI_LCD_BPP == 24 || AkieGUI_LCD_BPP == 32
-    uint32_t *fb32 = (uint32_t*)fb;
-    while(1)
-	{		
-		// 通过对比数组中的汉字编码，定位字模地址
-		if ( *(font->pTable + (fb_index+1)*font->Sizes + 0)==(uint8_t)*ch && *(font->pTable + (fb_index+1)*font->Sizes + 1)==(uint8_t)*(ch+1) )
-		{
-		  char_index=fb_index;	// 字模地址偏移
-		  break;
-		}				
-		fb_index+=2;	// 每个中文字符占两字节
-		if(fb_index >= font->Table_Rows)	return;	// 字模列表没这个字
-	}
-    fb_index = 0;
-    // 计算字模数据偏移量
-    const uint8_t* char_data = font->pTable + char_index * font->Sizes;
-    // 计算每行需要的字节数
-    uint8_t bytes_per_row = (font->Width + 7) / 8;
-    // 遍历每一行
-    for (uint8_t row = 0; row < font->Height; row++) {
-        for (uint8_t byte_idx = 0; byte_idx < bytes_per_row; byte_idx++) {
+    uint32_t *fb32 = (uint32_t *)fb;
+    for (row = 0; row < rows; row++) {
+        for (byte_idx = 0; byte_idx < bytes_per_row; byte_idx++) {
             uint8_t line_byte = char_data[row * bytes_per_row + byte_idx];
-            uint8_t start_col = byte_idx * 8;
+            uint16_t start_col = (uint16_t)(byte_idx * 8u);
 
-            for (uint8_t bit = 0; bit < 8; bit++) {
-                uint8_t col = start_col + bit;
-                if (col >= font->Width) break;
-
-                fb_index = (y + row) * g_akiegui.fb_width + (x + col);
-                if (line_byte & (1 << (7 - bit))) {
+            for (bit = 0; bit < 8u; bit++) {
+                uint16_t col = (uint16_t)(start_col + bit);
+                uint32_t fb_index;
+                if (col >= cols) break;
+                fb_index = (uint32_t)(y + row) * fb_width + (uint32_t)(x + col);
+                if (line_byte & (1u << (7u - bit))) {
 #if AkieGUI_LCD_BPP == 32 && AKIEGUI_ENABLE_BLEND
                     fb32[fb_index] = alpha_blend(fb32[fb_index], color);
 #else
@@ -240,12 +287,11 @@ void akiegui_draw_chinese_char(
             }
         }
     }
-    #endif
+#endif
 }
 
 /**
   * @brief	字符串绘制
-  *	@param	fb: 绘制缓冲区
   *	@param	x: 字符坐标 X
   *	@param	y: 字符坐标 Y
   * @param  str: 字符串
@@ -263,10 +309,12 @@ void akiegui_draw_string(
     uint8_t transparent,
     pFONT *font
 ) {
-    if (!str || !font) return;
-    if (x >= g_akiegui.fb_width || y >= g_akiegui.fb_height) return;
     uint32_t cur_x = x;
-    while (*str && cur_x < g_akiegui.fb_width) {
+
+    if (fb == NULL || str == NULL || font == NULL || font->Width == 0u) return;
+    if (x >= g_akiegui.fb_width || y >= g_akiegui.fb_height) return;
+
+    while (*str != '\0' && cur_x < g_akiegui.fb_width) {
         akiegui_draw_char(fb, (uint16_t)cur_x, y, *str, color, bg_color, transparent, font);
         cur_x += font->Width;
         str++;
@@ -274,8 +322,7 @@ void akiegui_draw_string(
 }
 
 /**
-  * @brief	字符串绘制
-  *	@param	fb: 绘制缓冲区
+  * @brief	中英混排字符串绘制
   *	@param	x: 字符坐标 X
   *	@param	y: 字符坐标 Y
   * @param  str: 字符串
@@ -295,20 +342,22 @@ void akiegui_draw_chinese_string(
     pFONT *chinese_font,
     pFONT *ascii_font
 ) {
-    if (!str || !chinese_font || !ascii_font) return;
+    uint32_t cur_x = x;
+
+    if (fb == NULL || str == NULL || chinese_font == NULL || ascii_font == NULL) return;
+    if (chinese_font->Width == 0u || ascii_font->Width == 0u) return;
     if (x >= g_akiegui.fb_width || y >= g_akiegui.fb_height) return;
 
-    uint32_t cur_x = x;
     while (*str != '\0' && cur_x < g_akiegui.fb_width) {
-        if ((uint8_t)*str >= 0xA1 && (uint8_t)*str <= 0xF7) {
-            // GB2312 中文字符
+        if ((uint8_t)*str >= 0xA1u && (uint8_t)*str <= 0xF7u) {
             if (*(str + 1) == '\0') break;
-            akiegui_draw_chinese_char(fb, (uint16_t)cur_x, y, str, color, bg_color, transparent, chinese_font);
+            akiegui_draw_chinese_char(fb, (uint16_t)cur_x, y, str,
+                                      color, bg_color, transparent, chinese_font);
             cur_x += chinese_font->Width;
             str += 2;
         } else if (*str >= 0x20 && *str <= 0x7E) {
-            // ASCII
-            akiegui_draw_char(fb, (uint16_t)cur_x, y, *str, color, bg_color, transparent, ascii_font);
+            akiegui_draw_char(fb, (uint16_t)cur_x, y, *str,
+                              color, bg_color, transparent, ascii_font);
             cur_x += ascii_font->Width;
             str++;
         } else {
@@ -320,7 +369,7 @@ void akiegui_draw_chinese_string(
 /* 计算字符串宽度 */
 uint16_t akiegui_text_width(const char *str, pFONT *font) {
     if (!str || !font) return 0;
-    return strlen(str) * font->Width;
+    return (uint16_t)(strlen(str) * font->Width);
 }
 
 /* 在 max_width 内生成 ASCII 省略号文本，返回实际宽度；0 表示连 "..." 都放不下 */
@@ -364,7 +413,7 @@ uint16_t akiegui_text_width_mixed(const char *str, pFONT *chinese_font, pFONT *a
 
     uint32_t w = 0;
     while (*str) {
-        if ((uint8_t)*str >= 0xA1 && (uint8_t)*str <= 0xF7 && str[1] != '\0') {
+        if ((uint8_t)*str >= 0xA1u && (uint8_t)*str <= 0xF7u && str[1] != '\0') {
             if (chinese_font) w += chinese_font->Width;
             str += 2;
         } else {
@@ -406,7 +455,7 @@ uint16_t akiegui_text_ellipsis_mixed(char *dst, uint16_t dst_size,
         uint16_t cw;
         uint8_t bytes;
 
-        if ((uint8_t)*p >= 0xA1 && (uint8_t)*p <= 0xF7 && p[1] != '\0') {
+        if ((uint8_t)*p >= 0xA1u && (uint8_t)*p <= 0xF7u && p[1] != '\0') {
             cw = chinese_font->Width;
             bytes = 2;
         } else {

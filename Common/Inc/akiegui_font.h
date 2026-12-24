@@ -18,6 +18,14 @@
 #define FONT_TYPE_ASCII 437
 #define FONT_TYPE_GBK   936
 
+#ifndef AKIEGUI_FONT_SECTION_ALIGN32
+#if defined(_MSC_VER)
+#define AKIEGUI_FONT_SECTION_ALIGN32 __declspec(align(32))
+#else
+#define AKIEGUI_FONT_SECTION_ALIGN32 __attribute__((section(".ExtFlashSection"), aligned(32)))
+#endif
+#endif
+
 typedef struct _pFont
 {    
 	const uint8_t 		*pTable;  		//  字模数组地址
