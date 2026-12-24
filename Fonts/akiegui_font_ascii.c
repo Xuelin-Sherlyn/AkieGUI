@@ -1,12 +1,6 @@
 #include "akiegui_font_ascii.h"
 #include "akiegui_font.h"
 
-#if defined(_MSC_VER)
-#define AKIEGUI_FONT_SECTION_ALIGN32 __declspec(align(32))
-#else
-#define AKIEGUI_FONT_SECTION_ALIGN32 __attribute__((section(".ExtFlashSection"), aligned(32)))
-#endif
-
 /**
   * @brief  ASCII字库, 8*16字体
   * @note   取模设置：点阵格式阴码，逐行式，取模走向顺向(高位在前)，C51格式，行前后缀无"{"和"}"

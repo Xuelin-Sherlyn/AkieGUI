@@ -36,7 +36,7 @@
 #elif defined(AkieGUI_GET_PRIMASK) || defined(AkieGUI_SET_PRIMASK) || \
       defined(AkieGUI_DISABLE_IRQ) || defined(AkieGUI_ENABLE_IRQ)
     #error "AkieGUI: define ALL of AkieGUI_GET_PRIMASK/AkieGUI_SET_PRIMASK/AkieGUI_DISABLE_IRQ/AkieGUI_ENABLE_IRQ, or none"
-#elif defined(__ARM_ARCH)
+#elif defined(__ARM_ARCH_PROFILE) && (__ARM_ARCH_PROFILE == 'M')
     /* Cortex-M 全系列：MRS/MSR PRIMASK + CPSID/CPSIE，无需厂商头文件 */
     #define AKIEGUI_PORT_ARCH_ARM 1
     static inline uint32_t AkieGUI_GET_PRIMASK(void) {
