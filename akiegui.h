@@ -9,6 +9,7 @@
  *   - 内存管理
  *   - 帧缓冲操作
  *   - TE同步控制
+ *   - 退出与错误处理
  * 
  * 用户程序只需 #include "akiegui.h"
  *
@@ -26,6 +27,7 @@ extern "C" {
 /* 单头文件包含全部 */
 #include "akiegui_config.h"
 #include "akiegui_memory.h"
+#include "akiegui_error.h"
 #include "akiegui_core.h"
 #include "akiegui_font.h"
 #include "akiegui_color.h"
