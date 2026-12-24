@@ -61,6 +61,18 @@
     #endif
 #endif
 
+/* ===== 终止性错误的停机点 =====
+ * 默认关中断后死循环；桌面/测试端口可在强制包含的头文件里
+ * 预先定义 AkieGUI_HALT() 覆盖它。
+ */
+#ifndef AkieGUI_HALT
+#if defined(AkieGUI_ARCH_ARM)
+    #define AkieGUI_HALT() do { AkieGUI_DISABLE_IRQ(); for (;;) { __WFI(); } } while (0)
+#else
+    #define AkieGUI_HALT() do { for (;;) { } } while (0)
+#endif
+#endif
+
 /* ===== 临界区保护 ===== */
 #if AkieGUI_USE_FREERTOS
     /* FreeRTOS：使用OS自带的临界区 */

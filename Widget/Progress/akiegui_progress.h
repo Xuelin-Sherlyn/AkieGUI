@@ -45,4 +45,7 @@ void AkieGUI_Progress_ShowPercent(AkieGUI_Widget_T *widget,
                                   pFONT *font,
                                   uint32_t text_color);
 
+/* 重置进度条静态池（AkieGUI_Exit 内部使用） */
+void AkieGUI_Progress_DeInit(void);
+
 #endif

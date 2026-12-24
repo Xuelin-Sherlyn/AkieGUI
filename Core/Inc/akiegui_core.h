@@ -111,6 +111,13 @@ static inline void AkieGUI_WaitTE(void) {
 int AkieGUI_FBInit(void);
 
 /**
+ * @brief 释放帧缓冲并清空显示状态
+ *        只释放由 AkieGUI_FBInit() 分配的缓冲区。
+ * @retval 0成功
+ */
+int AkieGUI_FBDeInit(void);
+
+/**
  * @brief 获取当前绘制缓冲区
  */
 static inline void* AkieGUI_GetDrawFB(void) {
