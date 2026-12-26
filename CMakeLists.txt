@@ -8,6 +8,7 @@ add_library(AkieGUI STATIC
 	Core/Src/akiegui_core.c
 	Core/Src/akiegui_memory.c
 	Common/Src/akiegui_draw.c
+	Common/Src/akiegui_error.c
 	Common/Src/akiegui_touch.c
 	Widget/akiegui_widget.c
 	Widget/Button/akiegui_button.c
