@@ -19,8 +19,8 @@
 /* 创建标签 */
 AkieGUI_Widget_T* AkieGUI_Label_Create(    uint16_t x, uint16_t y,
     const char *text,
-    uint32_t text_color,    /* RGB888 例如 0xFFFFFF */
-    uint32_t bg_color,      /* RGB888 例如 0x000000，0xFFFF00=透明 */
+    uint32_t text_color,    /* ARGB8888 例如 0xFFFFFFFF */
+    uint32_t bg_color,      /* ARGB8888，高 8 位 Alpha=0 表示透明（如 AKIEGUI_TRANSP） */
     pFONT *font
 );
 

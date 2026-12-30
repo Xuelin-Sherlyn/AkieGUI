@@ -17,21 +17,18 @@
 #include "akiegui_font_ascii.h"
 #include <string.h>
 
-/* 按钮数据 */
+/* 按钮私有数据（通用样式复用 AkieGUI_Widget_T 的 forg/back/border/font） */
 typedef struct {
     char text[32];
-    akiegui_color_t text_color;     /* 文字颜色 */
-    akiegui_color_t bg_color;       /* 背景色 */
     akiegui_color_t press_color;    /* 按下颜色 */
-    pFONT *font;             /* 字体指针 - 直接用你的pFONT */
 } Button_Private;
 
 AkieGUI_Widget_T* AkieGUI_Button_Create(uint16_t x, uint16_t y, 
                                         uint16_t w, uint16_t h, 
                                         const char *text, 
-                                        uint32_t text_color,    /* RGB888 例如 0xFFFFFF */
-                                        uint32_t bg_color,      /* RGB888 例如 0x0000FF */
-                                        uint32_t press_color    /* RGB888 例如 0x000080 */);
+                                        uint32_t text_color,    /* ARGB8888 例如 0xFFFFFFFF */
+                                        uint32_t bg_color,      /* ARGB8888 例如 0xFF0000FF */
+                                        uint32_t press_color    /* ARGB8888 例如 0xFF000080 */);
 void AkieGUI_Button_SetFont(AkieGUI_Widget_T *btn, pFONT *font);
 void AkieGUI_Button_SetText(AkieGUI_Widget_T *btn, const char *text);
 void AkieGUI_Button_SetColors(AkieGUI_Widget_T *btn,

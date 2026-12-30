@@ -80,18 +80,18 @@ static inline uint32_t alpha_blend(uint32_t bg, uint32_t fg) {
     return (0xFF << 24) | (r << 16) | (g << 8) | b;
 }
 
-/* 预定义颜色（RGB888 格式）*/
-#define AKIEGUI_RED     0xFFFF0000
-#define AKIEGUI_GREEN   0xFF00FF00
-#define AKIEGUI_BLUE    0xFF0000FF
-#define AKIEGUI_WHITE   0xFFFFFFFF
-#define AKIEGUI_BLACK   0xFF000000
-#define AKIEGUI_YELLOW  0xFFFFFF00
-#define AKIEGUI_CYAN    0xFF00FFFF
-#define AKIEGUI_MAGENTA 0xFFFF00FF
-#define AKIEGUI_GRAY    0xFF808080
-#define AKIEGUI_LTGRAY  0xFFC0C0C0
-#define AKIEGUI_DKGRAY  0xFF404040
-#define AKIEGUI_TRANSP  0xFFFF00
+/* 预定义颜色（ARGB8888 格式；高 8 位 Alpha=0 表示透明）*/
+#define AKIEGUI_RED     0xFFFF0000u
+#define AKIEGUI_GREEN   0xFF00FF00u
+#define AKIEGUI_BLUE    0xFF0000FFu
+#define AKIEGUI_WHITE   0xFFFFFFFFu
+#define AKIEGUI_BLACK   0xFF000000u
+#define AKIEGUI_YELLOW  0xFFFFFF00u
+#define AKIEGUI_CYAN    0xFF00FFFFu
+#define AKIEGUI_MAGENTA 0xFFFF00FFu
+#define AKIEGUI_GRAY    0xFF808080u
+#define AKIEGUI_LTGRAY  0xFFC0C0C0u
+#define AKIEGUI_DKGRAY  0xFF404040u
+#define AKIEGUI_TRANSP  0x00FFFF00u  /* 高 8 位 Alpha=0，兼顾旧值 0xFFFF00 */
 
 #endif
