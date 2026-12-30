@@ -5,14 +5,19 @@
  *
  * 图像控件
  *
+ * 绘制时先把目标矩形裁剪到屏幕范围，屏幕外的控件不会越界写帧缓冲。
+ * 缩放使用整数步进（不再使用 float，M0/M3 上无软浮点开销）。
+ *
  * 许可证: Apache 2.0
  * 联系方式: xuelin-sherlyn@outlook.com
  * B站: https://space.bilibili.com/1815675515
+ * 修改部分: 量子白羊 <2829478110@qq.com>
  */
 #include "akiegui_image.h"
 #include "akiegui_error.h"
 #include "akiegui_color.h"
 #include "akiegui_draw.h"
+
 #include <string.h>
 
 #define MAX_IMAGES 10
@@ -115,40 +120,33 @@ static void image_draw(AkieGUI_Widget_T *widget, void *fb) {
 
 /**
   * @brief	创建图片控件
-  * @param	x: 图片控件左上角 X 坐标
-  * @param	y: 图片控件左上角 Y 坐标
-  * @param  w: 图片控件宽度
-  * @param  h: 图片控件高度
-  * @param	img_info: 图片信息指针
-  * @retval	AkieGUI_Widget_T实例，失败返回NULL
   */
 AkieGUI_Widget_T* AkieGUI_Image_Create(
     uint16_t x, uint16_t y,
     uint16_t w, uint16_t h,
     AkieGUI_Image_Info_T *img_info
 ) {
+    AkieGUI_Widget_T *widget;
+    Image_Private *priv;
+
     if (g_image_count >= MAX_IMAGES) {
         AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
         return NULL;
     }
-    
-    AkieGUI_Widget_T *widget = &g_images[g_image_count].widget;
-    Image_Private *priv = &g_images[g_image_count].priv;
-    
+
+    widget = &g_images[g_image_count].widget;
+    priv = &g_images[g_image_count].priv;
+
     memset(widget, 0, sizeof(AkieGUI_Widget_T));
     memset(priv, 0, sizeof(Image_Private));
-    
+
     if (img_info) {
         memcpy(&priv->img_info, img_info, sizeof(AkieGUI_Image_Info_T));
-    }
-    
-    /* 判断是否需要缩放 */
-    if (img_info) {
         if (img_info->width != w || img_info->height != h) {
             priv->need_scale = 1;
         }
     }
-    
+
     widget->type = AKIEGUI_WIDGET_IMAGE;
     widget->x = x;
     widget->y = y;
@@ -158,30 +156,28 @@ AkieGUI_Widget_T* AkieGUI_Image_Create(
     widget->dirty = 1;
     widget->draw = image_draw;
     widget->priv = priv;
-    
+
     g_image_count++;
     return widget;
 }
 
 /**
   * @brief	更新图片内容
-  * @param	img: 图片控件指针
-  * @param	img_info: 新的图片信息指针
-  * @retval	无
   */
 void AkieGUI_Image_SetData(
     AkieGUI_Widget_T *widget,
     AkieGUI_Image_Info_T *img_info
 ) {
+    Image_Private *priv;
+
     if (!widget || widget->type != AKIEGUI_WIDGET_IMAGE || !img_info) {
         AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
         return;
     }
-    
-    Image_Private *priv = (Image_Private*)widget->priv;
+
+    priv = (Image_Private *)widget->priv;
     memcpy(&priv->img_info, img_info, sizeof(AkieGUI_Image_Info_T));
-    
-    /* 重新判断是否需要缩放 */
+
     priv->need_scale = 0;
     if (img_info->width != widget->w || img_info->height != widget->h) {
         priv->need_scale = 1;
