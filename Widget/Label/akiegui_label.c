@@ -8,6 +8,7 @@
  * 许可证: Apache 2.0
  * 联系方式: xuelin-sherlyn@outlook.com
  * B站: https://space.bilibili.com/1815675515
+ * 修改部分: 量子白羊 <2829478110@qq.com>
  */
 #include "akiegui_label.h"
 #include "akiegui_draw.h"
@@ -270,7 +271,7 @@ void AkieGUI_Label_SetText(AkieGUI_Widget_T *widget, const char *text) {
         widget->w = (uint16_t)(strlen(priv->text) * priv->ascii_font->Width + 4);
     }
     
-    widget->dirty = 1;
+    AkieGUI_Widget_MarkDirty(widget);
 }
 
 /**
@@ -291,7 +292,7 @@ void AkieGUI_Label_SetText_Chinese(AkieGUI_Widget_T *widget, const char *text) {
     /* 重新计算宽度（如果需要自动调整）*/
     widget->w = akiegui_text_width_mixed(priv->text, priv->chinese_font, priv->ascii_font) + 4;
     
-    widget->dirty = 1;
+    AkieGUI_Widget_MarkDirty(widget);
 }
 
 /**
@@ -307,7 +308,7 @@ void AkieGUI_Label_SetColor(AkieGUI_Widget_T *widget, uint32_t text_color) {
     
     Label_Private *priv = (Label_Private*)widget->priv;
     priv->text_color = akiegui_argb888_to_native(text_color);
-    widget->dirty = 1;
+    AkieGUI_Widget_MarkDirty(widget);
 }
 
 /**
@@ -328,7 +329,7 @@ void AkieGUI_Label_SetBgColor(AkieGUI_Widget_T *widget, uint32_t bg_color) {
 #else
     priv->transparent = ((bg_color >> 24) == 0);
 #endif
-    widget->dirty = 1;
+    AkieGUI_Widget_MarkDirty(widget);
 }
 
 void AkieGUI_Label_DeInit(void) {

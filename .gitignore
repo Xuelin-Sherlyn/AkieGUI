@@ -1,0 +1,15 @@
+# build outputs
+/build/
+/build_tests/
+/build-tests/
+/build-tests-cmake/
+/build-desktop/
+/build-desktop-*/
+/build_win32/
+/build_win32-*/
+frame*.bmp
+
+# local scratch
+/.review-git/
+/.review-build/
+/.vscode/
