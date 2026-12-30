@@ -21,8 +21,8 @@
   * @brief	图片控件私有数据
   */
 typedef struct {
-    AkieGUI_Image_Info_T img_info;      /* 原始 RGB888 信息 */
-    uint8_t need_scale;                  /* 是否需要缩放（1=是，0=否）*/
+    AkieGUI_Image_Info_T img_info;      /* 原始 ARGB8888 信息 */
+    uint8_t need_scale;                 /* 是否需要缩放（1=是，0=否）*/
 } Image_Private;
 
 /* 静态图片池 */
@@ -34,131 +34,83 @@ static struct {
 static uint8_t g_image_count = 0;
 
 /**
-  * @brief	获取 RGB888 像素并转换为本地颜色格式
-  * @param	data: RGB888 数据指针
-  * @param	x: 像素 X 坐标
-  * @param	y: 像素 Y 坐标
-  * @param	width: 图片宽度
-  * @retval	转换后的本地颜色值
+  * @brief	获取 ARGB8888 像素并转换为本地颜色格式
   */
 static inline akiegui_color_t get_pixel(const uint8_t *data, uint16_t x, uint16_t y, uint16_t width) {
-    uint32_t idx = (y * width + x) * 4;
-    uint32_t rgb = (data[idx] << 24) | (data[idx + 1] << 16) | (data[idx + 2] << 8) | data[idx + 3];
-    return akiegui_argb888_to_native(rgb);
+    uint32_t idx = ((uint32_t)y * width + x) * 4u;
+    uint32_t argb = ((uint32_t)data[idx] << 24) |
+                    ((uint32_t)data[idx + 1] << 16) |
+                    ((uint32_t)data[idx + 2] << 8) |
+                    (uint32_t)data[idx + 3];
+    return akiegui_argb888_to_native(argb);
 }
 
-/**
-  * @brief	绘制图片（不缩放，原尺寸居中）
-  * @param	fb: 帧缓冲区指针
-  * @param	widget: 控件指针
-  * @param	priv: 图片私有数据指针
-  * @retval	无
-  */
 static void draw_image_no_scale(void *fb, AkieGUI_Widget_T *widget, Image_Private *priv) {
     AkieGUI_Image_Info_T *info = &priv->img_info;
-    uint16_t fb_width = g_akiegui.fb_width;
-    
+    uint32_t fb_width = g_akiegui.fb_width;
+    uint32_t fb_height = g_akiegui.fb_height;
     uint16_t draw_w = (widget->w < info->width) ? widget->w : info->width;
     uint16_t draw_h = (widget->h < info->height) ? widget->h : info->height;
-    
-    /* 居中显示 */
     uint16_t start_x = widget->x + (widget->w - draw_w) / 2;
     uint16_t start_y = widget->y + (widget->h - draw_h) / 2;
-    
-#if AkieGUI_LCD_BPP == 16
-    uint16_t *fb16 = (uint16_t*)fb;
+
+    if (fb_width == 0u || fb_height == 0u || start_x >= fb_width || start_y >= fb_height) return;
+    if ((uint32_t)start_x + draw_w > fb_width) draw_w = (uint16_t)(fb_width - start_x);
+    if ((uint32_t)start_y + draw_h > fb_height) draw_h = (uint16_t)(fb_height - start_y);
+
     for (uint16_t y = 0; y < draw_h; y++) {
         for (uint16_t x = 0; x < draw_w; x++) {
             akiegui_color_t color = get_pixel(info->data, x, y, info->width);
-            uint32_t fb_idx = (start_y + y) * fb_width + (start_x + x);
-            fb16[fb_idx] = color;
+            uint32_t fb_idx = (uint32_t)(start_y + y) * fb_width + (uint32_t)(start_x + x);
+            akiegui_fb_put_pixel(fb, fb_idx, color);
         }
     }
-#else
-    uint32_t *fb32 = (uint32_t*)fb;
-    for (uint16_t y = 0; y < draw_h; y++) {
-        for (uint16_t x = 0; x < draw_w; x++) {
-            akiegui_color_t color = get_pixel(info->data, x, y, info->width);
-            uint32_t fb_idx = (start_y + y) * fb_width + (start_x + x);
-#if AkieGUI_LCD_BPP == 32 && AKIEGUI_ENABLE_BLEND
-            fb32[fb_idx] = alpha_blend(fb32[fb_idx], color);
-#else
-            fb32[fb_idx] = color;
-#endif
-        }
-    }
-#endif
 }
 
-/**
-  * @brief	绘制图片（缩放，最近邻插值）
-  * @param	fb: 帧缓冲区指针
-  * @param	widget: 控件指针
-  * @param	priv: 图片私有数据指针
-  * @retval	无
-  */
 static void draw_image_scaled(void *fb, AkieGUI_Widget_T *widget, Image_Private *priv) {
     AkieGUI_Image_Info_T *info = &priv->img_info;
-    uint16_t fb_width = g_akiegui.fb_width;
-    
-    float scale_x = (float)info->width / widget->w;
-    float scale_y = (float)info->height / widget->h;
-    
-#if AkieGUI_LCD_BPP == 16
-    uint16_t *fb16 = (uint16_t*)fb;
-    for (uint16_t y = 0; y < widget->h; y++) {
-        uint16_t src_y = (uint16_t)(y * scale_y);
-        if (src_y >= info->height) src_y = info->height - 1;
-        
-        for (uint16_t x = 0; x < widget->w; x++) {
-            uint16_t src_x = (uint16_t)(x * scale_x);
-            if (src_x >= info->width) src_x = info->width - 1;
-            
-            akiegui_color_t color = get_pixel(info->data, src_x, src_y, info->width);
-            uint32_t fb_idx = (widget->y + y) * fb_width + (widget->x + x);
-            fb16[fb_idx] = color;
+    uint32_t fb_width = g_akiegui.fb_width;
+    uint32_t fb_height = g_akiegui.fb_height;
+    uint16_t draw_w, draw_h;
+
+    if (fb_width == 0u || fb_height == 0u || widget->w == 0u || widget->h == 0u) return;
+    if (widget->x >= fb_width || widget->y >= fb_height) return;
+
+    draw_w = ((uint32_t)widget->x + widget->w > fb_width) ? (uint16_t)(fb_width - widget->x) : widget->w;
+    draw_h = ((uint32_t)widget->y + widget->h > fb_height) ? (uint16_t)(fb_height - widget->y) : widget->h;
+
+    for (uint16_t y = 0; y < draw_h; y++) {
+        uint32_t src_y = ((uint32_t)y * info->height) / widget->h;
+        if (src_y >= info->height) src_y = info->height - 1u;
+
+        for (uint16_t x = 0; x < draw_w; x++) {
+            uint32_t src_x = ((uint32_t)x * info->width) / widget->w;
+            if (src_x >= info->width) src_x = info->width - 1u;
+
+            akiegui_color_t color = get_pixel(info->data, (uint16_t)src_x, (uint16_t)src_y, info->width);
+            uint32_t fb_idx = (uint32_t)(widget->y + y) * fb_width + (uint32_t)(widget->x + x);
+            akiegui_fb_put_pixel(fb, fb_idx, color);
         }
     }
-#else
-    uint32_t *fb32 = (uint32_t*)fb;
-    for (uint16_t y = 0; y < widget->h; y++) {
-        uint16_t src_y = (uint16_t)(y * scale_y);
-        if (src_y >= info->height) src_y = info->height - 1;
-        
-        for (uint16_t x = 0; x < widget->w; x++) {
-            uint16_t src_x = (uint16_t)(x * scale_x);
-            if (src_x >= info->width) src_x = info->width - 1;
-            
-            akiegui_color_t color = get_pixel(info->data, src_x, src_y, info->width);
-            uint32_t fb_idx = (widget->y + y) * fb_width + (widget->x + x);
-#if AkieGUI_LCD_BPP == 32 && AKIEGUI_ENABLE_BLEND
-            fb32[fb_idx] = alpha_blend(fb32[fb_idx], color);
-#else
-            fb32[fb_idx] = color;
-#endif
-        }
-    }
-#endif
 }
 
-/**
-  * @brief	图片绘制函数
-  * @param	widget: 控件指针
-  * @param	fb: 帧缓冲区指针
-  * @retval	无
-  */
 static void image_draw(AkieGUI_Widget_T *widget, void *fb) {
     Image_Private *priv = (Image_Private*)widget->priv;
-    
-    if (!priv->img_info.data) return;  /* 没有图片数据 */
-    
+    uint32_t min_bytes;
+
+    widget->dirty = 0;
+    if (!priv->img_info.data || priv->img_info.width == 0u || priv->img_info.height == 0u) return;
+    min_bytes = (uint32_t)priv->img_info.width * (uint32_t)priv->img_info.height * 4u;
+    if (priv->img_info.data_size != 0u && priv->img_info.data_size < min_bytes) {
+        AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        return;
+    }
+
     if (priv->need_scale) {
         draw_image_scaled(fb, widget, priv);
     } else {
         draw_image_no_scale(fb, widget, priv);
     }
-    
-    widget->dirty = 0;
 }
 
 /**
@@ -235,7 +187,7 @@ void AkieGUI_Image_SetData(
         priv->need_scale = 1;
     }
     
-    widget->dirty = 1;
+    AkieGUI_Widget_MarkDirty(widget);
 }
 
 void AkieGUI_Image_DeInit(void) {

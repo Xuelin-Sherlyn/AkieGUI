@@ -24,8 +24,14 @@
 #include <stdint.h>
 
 /* 普通数据对齐（帧缓冲以外的数据） */
+#if !defined(AKIEGUI_ALIGN) && defined(AkieGUI_ALIGN)
+#define AKIEGUI_ALIGN AkieGUI_ALIGN
+#endif
+#ifndef AKIEGUI_ALIGN
+#define AKIEGUI_ALIGN 16
+#endif
 #ifndef AkieGUI_ALIGN
-#define AkieGUI_ALIGN 16
+#define AkieGUI_ALIGN AKIEGUI_ALIGN
 #endif
 
 /* 内存池统一对齐粒度：块头、块地址、返回指针都按该值对齐。
@@ -38,10 +44,13 @@
 #define AKIEGUI_MEM_HDR_SIZE 32u
 
 /* 允许切分出的最小用户数据区；小于该值不再切分，整块返回 */
-#define AKIEGUI_MEM_MIN_PAYLOAD ((uint32_t)AkieGUI_ALIGN)
+#define AKIEGUI_MEM_MIN_PAYLOAD ((uint32_t)AKIEGUI_ALIGN)
 
-#define AkieGUI_ALIGN_UP(x, align) \
+#define AKIEGUI_ALIGN_UP(x, align) \
     (((x) + (align) - 1) & ~((uintptr_t)(align) - 1))
+#ifndef AkieGUI_ALIGN_UP
+#define AkieGUI_ALIGN_UP(x, align) AKIEGUI_ALIGN_UP(x, align)
+#endif
 
 /* 块头：next 仅空闲块使用；magic 用于检测野指针/重复释放。
  * reserved 把 sizeof(块头) 固定为 AKIEGUI_MEM_HDR_SIZE（32 位/64 位均成立）。 */
