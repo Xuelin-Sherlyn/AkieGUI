@@ -26,8 +26,8 @@
   * @brief	图片控件私有数据
   */
 typedef struct {
-    AkieGUI_Image_Info_T img_info;      /* 原始 RGB888 信息 */
-    uint8_t need_scale;                  /* 是否需要缩放（1=是，0=否）*/
+    AkieGUI_Image_Info_T img_info;      /* 原始 ARGB8888 信息 */
+    uint8_t need_scale;                 /* 是否需要缩放（1=是，0=否）*/
 } Image_Private;
 
 /* 静态图片池 */
@@ -50,142 +50,66 @@ static inline akiegui_color_t get_pixel(const uint8_t *data, uint16_t x, uint16_
     return akiegui_argb888_to_native(argb);
 }
 
-/* 把控件矩形裁剪到当前绘制裁剪区（屏幕 ∩ clip） */
-static int clip_pixel_rect(int32_t *x0, int32_t *y0, int32_t *x1, int32_t *y1) {
-    uint16_t cx0, cy0, cx1, cy1;
-
-    if (!akiegui_draw_get_clip(&cx0, &cy0, &cx1, &cy1)) return 0;
-    if (*x0 < (int32_t)cx0) *x0 = (int32_t)cx0;
-    if (*y0 < (int32_t)cy0) *y0 = (int32_t)cy0;
-    if (*x1 > (int32_t)cx1) *x1 = (int32_t)cx1;
-    if (*y1 > (int32_t)cy1) *y1 = (int32_t)cy1;
-    return (*x1 > *x0) && (*y1 > *y0);
-}
-
-/**
-  * @brief	绘制图片（不缩放，原尺寸居中），目标区域裁剪到屏幕内
-  */
 static void draw_image_no_scale(void *fb, AkieGUI_Widget_T *widget, Image_Private *priv) {
     AkieGUI_Image_Info_T *info = &priv->img_info;
     uint32_t fb_width = g_akiegui.fb_width;
-    int32_t draw_w, draw_h, start_x, start_y;
-    int32_t x0, y0, x1, y1;
-    int32_t src_x0, src_y0;
-    int32_t dx, dy;
+    uint32_t fb_height = g_akiegui.fb_height;
+    uint16_t draw_w = (widget->w < info->width) ? widget->w : info->width;
+    uint16_t draw_h = (widget->h < info->height) ? widget->h : info->height;
+    uint16_t start_x = widget->x + (widget->w - draw_w) / 2;
+    uint16_t start_y = widget->y + (widget->h - draw_h) / 2;
 
-    if (info->data == NULL || info->width == 0u || info->height == 0u) return;
-    if (widget->w == 0u || widget->h == 0u) return;
+    if (fb_width == 0u || fb_height == 0u || start_x >= fb_width || start_y >= fb_height) return;
+    if ((uint32_t)start_x + draw_w > fb_width) draw_w = (uint16_t)(fb_width - start_x);
+    if ((uint32_t)start_y + draw_h > fb_height) draw_h = (uint16_t)(fb_height - start_y);
 
-    draw_w = (widget->w < info->width) ? (int32_t)widget->w : (int32_t)info->width;
-    draw_h = (widget->h < info->height) ? (int32_t)widget->h : (int32_t)info->height;
-
-    start_x = (int32_t)widget->x + ((int32_t)widget->w - draw_w) / 2;
-    start_y = (int32_t)widget->y + ((int32_t)widget->h - draw_h) / 2;
-
-    x0 = start_x;
-    y0 = start_y;
-    x1 = start_x + draw_w;
-    y1 = start_y + draw_h;
-    if (!clip_pixel_rect(&x0, &y0, &x1, &y1)) return;
-
-    src_x0 = x0 - start_x;
-    src_y0 = y0 - start_y;
-
-#if AkieGUI_LCD_BPP == 16
-    uint16_t *fb16 = (uint16_t *)fb;
-    for (dy = 0; dy < (y1 - y0); dy++) {
-        for (dx = 0; dx < (x1 - x0); dx++) {
-            akiegui_color_t color = get_pixel(info->data,
-                                              (uint16_t)(src_x0 + dx),
-                                              (uint16_t)(src_y0 + dy),
-                                              info->width);
-            fb16[(uint32_t)(y0 + dy) * fb_width + (uint32_t)(x0 + dx)] = color;
+    for (uint16_t y = 0; y < draw_h; y++) {
+        for (uint16_t x = 0; x < draw_w; x++) {
+            akiegui_color_t color = get_pixel(info->data, x, y, info->width);
+            uint32_t fb_idx = (uint32_t)(start_y + y) * fb_width + (uint32_t)(start_x + x);
+            akiegui_fb_put_pixel(fb, fb_idx, color);
         }
     }
-#else
-    uint32_t *fb32 = (uint32_t *)fb;
-    for (dy = 0; dy < (y1 - y0); dy++) {
-        for (dx = 0; dx < (x1 - x0); dx++) {
-            akiegui_color_t color = get_pixel(info->data,
-                                              (uint16_t)(src_x0 + dx),
-                                              (uint16_t)(src_y0 + dy),
-                                              info->width);
-            uint32_t fb_idx = (uint32_t)(y0 + dy) * fb_width + (uint32_t)(x0 + dx);
-#if AkieGUI_LCD_BPP == 32 && AKIEGUI_ENABLE_BLEND
-            fb32[fb_idx] = alpha_blend(fb32[fb_idx], color);
-#else
-            fb32[fb_idx] = color;
-#endif
-        }
-    }
-#endif
 }
 
-/**
-  * @brief	绘制图片（最近邻整数缩放），目标区域裁剪到屏幕内
-  */
 static void draw_image_scaled(void *fb, AkieGUI_Widget_T *widget, Image_Private *priv) {
     AkieGUI_Image_Info_T *info = &priv->img_info;
     uint32_t fb_width = g_akiegui.fb_width;
-    int32_t x0, y0, x1, y1;
-    int32_t dx, dy;
-    uint32_t src_w, src_h;
+    uint32_t fb_height = g_akiegui.fb_height;
+    uint16_t draw_w, draw_h;
 
-    if (info->data == NULL || info->width == 0u || info->height == 0u) return;
-    if (widget->w == 0u || widget->h == 0u) return;
+    if (fb_width == 0u || fb_height == 0u || widget->w == 0u || widget->h == 0u) return;
+    if (widget->x >= fb_width || widget->y >= fb_height) return;
 
-    x0 = (int32_t)widget->x;
-    y0 = (int32_t)widget->y;
-    x1 = x0 + (int32_t)widget->w;
-    y1 = y0 + (int32_t)widget->h;
-    if (!clip_pixel_rect(&x0, &y0, &x1, &y1)) return;
+    draw_w = ((uint32_t)widget->x + widget->w > fb_width) ? (uint16_t)(fb_width - widget->x) : widget->w;
+    draw_h = ((uint32_t)widget->y + widget->h > fb_height) ? (uint16_t)(fb_height - widget->y) : widget->h;
 
-    src_w = info->width;
-    src_h = info->height;
+    for (uint16_t y = 0; y < draw_h; y++) {
+        uint32_t src_y = ((uint32_t)y * info->height) / widget->h;
+        if (src_y >= info->height) src_y = info->height - 1u;
 
-#if AkieGUI_LCD_BPP == 16
-    uint16_t *fb16 = (uint16_t *)fb;
-    for (dy = y0; dy < y1; dy++) {
-        uint32_t sy = ((uint32_t)(dy - (int32_t)widget->y) * src_h) / widget->h;
-        if (sy >= src_h) sy = src_h - 1u;
-        for (dx = x0; dx < x1; dx++) {
-            uint32_t sx = ((uint32_t)(dx - (int32_t)widget->x) * src_w) / widget->w;
-            akiegui_color_t color;
-            if (sx >= src_w) sx = src_w - 1u;
-            color = get_pixel(info->data, (uint16_t)sx, (uint16_t)sy, info->width);
-            fb16[(uint32_t)dy * fb_width + (uint32_t)dx] = color;
+        for (uint16_t x = 0; x < draw_w; x++) {
+            uint32_t src_x = ((uint32_t)x * info->width) / widget->w;
+            if (src_x >= info->width) src_x = info->width - 1u;
+
+            akiegui_color_t color = get_pixel(info->data, (uint16_t)src_x, (uint16_t)src_y, info->width);
+            uint32_t fb_idx = (uint32_t)(widget->y + y) * fb_width + (uint32_t)(widget->x + x);
+            akiegui_fb_put_pixel(fb, fb_idx, color);
         }
     }
-#else
-    uint32_t *fb32 = (uint32_t *)fb;
-    for (dy = y0; dy < y1; dy++) {
-        uint32_t sy = ((uint32_t)(dy - (int32_t)widget->y) * src_h) / widget->h;
-        if (sy >= src_h) sy = src_h - 1u;
-        for (dx = x0; dx < x1; dx++) {
-            uint32_t sx = ((uint32_t)(dx - (int32_t)widget->x) * src_w) / widget->w;
-            akiegui_color_t color;
-            uint32_t fb_idx;
-            if (sx >= src_w) sx = src_w - 1u;
-            color = get_pixel(info->data, (uint16_t)sx, (uint16_t)sy, info->width);
-            fb_idx = (uint32_t)dy * fb_width + (uint32_t)dx;
-#if AkieGUI_LCD_BPP == 32 && AKIEGUI_ENABLE_BLEND
-            fb32[fb_idx] = alpha_blend(fb32[fb_idx], color);
-#else
-            fb32[fb_idx] = color;
-#endif
-        }
-    }
-#endif
 }
 
-/**
-  * @brief	图片绘制函数
-  */
 static void image_draw(AkieGUI_Widget_T *widget, void *fb) {
-    Image_Private *priv = (Image_Private *)widget->priv;
+    Image_Private *priv = (Image_Private*)widget->priv;
+    uint32_t min_bytes;
 
     widget->dirty = 0;
-    if (priv->img_info.data == NULL) return;  /* 没有图片数据 */
+    if (!priv->img_info.data || priv->img_info.width == 0u || priv->img_info.height == 0u) return;
+    min_bytes = (uint32_t)priv->img_info.width * (uint32_t)priv->img_info.height * 4u;
+    if (priv->img_info.data_size != 0u && priv->img_info.data_size < min_bytes) {
+        AKIEGUI_NOTIFY_ERROR(AKIEGUI_ERR_PARAM, AKIEGUI_ERR_CTX_TASK);
+        return;
+    }
 
     if (priv->need_scale) {
         draw_image_scaled(fb, widget, priv);
@@ -258,8 +182,8 @@ void AkieGUI_Image_SetData(
     if (img_info->width != widget->w || img_info->height != widget->h) {
         priv->need_scale = 1;
     }
-
-    widget->dirty = 1;
+    
+    AkieGUI_Widget_MarkDirty(widget);
 }
 
 void AkieGUI_Image_DeInit(void) {

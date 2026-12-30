@@ -16,32 +16,32 @@
 #include <stdint.h>
 
 /* ===== 根据 BPP 选择颜色转换 ===== */
-#if AkieGUI_LCD_BPP == 16
+#if AKIEGUI_LCD_BPP == 16
 typedef uint16_t akiegui_color_t;
-#elif AkieGUI_LCD_BPP == 24 || AkieGUI_LCD_BPP == 32
+#elif AKIEGUI_LCD_BPP == 24 || AKIEGUI_LCD_BPP == 32
 typedef uint32_t akiegui_color_t;
 #else
-typedef uint32_t akiegui_color_t;
+#error "AKIEGUI_LCD_BPP must be 16, 24, or 32"
 #endif
 
-/* RGB888 转 RGB565 */
+/* ARGB8888 转本地颜色格式 */
 static inline akiegui_color_t akiegui_argb888_to_native(uint32_t rgb) {
-#if AkieGUI_LCD_BPP == 16
+#if AKIEGUI_LCD_BPP == 16
     uint16_t r = (rgb >> 19) & 0x1F;
     uint16_t g = (rgb >> 10) & 0x3F;
     uint16_t b = (rgb >> 3) & 0x1F;
     return (r << 11) | (g << 5) | b;
-#elif AkieGUI_LCD_BPP == 24
-    return rgb & 0x00FFFFFF;
-#elif AkieGUI_LCD_BPP == 32
+#elif AKIEGUI_LCD_BPP == 24
+    return rgb & 0x00FFFFFFu;
+#elif AKIEGUI_LCD_BPP == 32
     return rgb;
 #else
-#error "AkieGUI_LCD_BPP must be 16, 24, or 32"
+#error "AKIEGUI_LCD_BPP must be 16, 24, or 32"
 #endif
 }
 
 static inline uint32_t akiegui_native_to_argb888(akiegui_color_t color) {
-#if AkieGUI_LCD_BPP == 16
+#if AKIEGUI_LCD_BPP == 16
     uint8_t r = (color >> 11) & 0x1F;
     uint8_t g = (color >> 5) & 0x3F;
     uint8_t b = color & 0x1F;
@@ -51,12 +51,12 @@ static inline uint32_t akiegui_native_to_argb888(akiegui_color_t color) {
     b = (b << 3) | (b >> 2);
     
     return (r << 16) | (g << 8) | b;
-#elif AkieGUI_LCD_BPP == 24
-    return color & 0x00FFFFFF;
-#elif AkieGUI_LCD_BPP == 32
+#elif AKIEGUI_LCD_BPP == 24
+    return color & 0x00FFFFFFu;
+#elif AKIEGUI_LCD_BPP == 32
     return color;
 #else
-#error "AkieGUI_LCD_BPP must be 16, 24, or 32"
+#error "AKIEGUI_LCD_BPP must be 16, 24, or 32"
 #endif
 }
 
@@ -77,21 +77,40 @@ static inline uint32_t alpha_blend(uint32_t bg, uint32_t fg) {
     uint8_t g = (fg_g * a + bg_g * (255 - a)) / 255;
     uint8_t b = (fg_b * a + bg_b * (255 - a)) / 255;
 
-    return (0xFF << 24) | (r << 16) | (g << 8) | b;
+    return (0xFFu << 24) | ((uint32_t)r << 16) | ((uint32_t)g << 8) | b;
 }
 
-/* 预定义颜色（RGB888 格式）*/
-#define AKIEGUI_RED     0xFFFF0000
-#define AKIEGUI_GREEN   0xFF00FF00
-#define AKIEGUI_BLUE    0xFF0000FF
-#define AKIEGUI_WHITE   0xFFFFFFFF
-#define AKIEGUI_BLACK   0xFF000000
-#define AKIEGUI_YELLOW  0xFFFFFF00
-#define AKIEGUI_CYAN    0xFF00FFFF
-#define AKIEGUI_MAGENTA 0xFFFF00FF
-#define AKIEGUI_GRAY    0xFF808080
-#define AKIEGUI_LTGRAY  0xFFC0C0C0
-#define AKIEGUI_DKGRAY  0xFF404040
-#define AKIEGUI_TRANSP  0xFFFF00
+/* 向帧缓冲写入单个像素（24bpp 使用 3 字节小端 BGR 排列，与 LTDC/DIB RGB888 一致） */
+static inline void akiegui_fb_put_pixel(void *fb, uint32_t pixel_index, akiegui_color_t color) {
+#if AKIEGUI_LCD_BPP == 16
+    ((uint16_t *)fb)[pixel_index] = color;
+#elif AKIEGUI_LCD_BPP == 24
+    uint8_t *dst = (uint8_t *)fb + pixel_index * 3u;
+    dst[0] = (uint8_t)(color & 0xFFu);
+    dst[1] = (uint8_t)((color >> 8) & 0xFFu);
+    dst[2] = (uint8_t)((color >> 16) & 0xFFu);
+#elif AKIEGUI_LCD_BPP == 32
+    uint32_t *fb32 = (uint32_t *)fb;
+#if AKIEGUI_ENABLE_BLEND
+    fb32[pixel_index] = alpha_blend(fb32[pixel_index], color);
+#else
+    fb32[pixel_index] = color;
+#endif
+#endif
+}
+
+/* 预定义颜色（ARGB8888 格式；高 8 位 Alpha=0 表示透明）*/
+#define AKIEGUI_RED     0xFFFF0000u
+#define AKIEGUI_GREEN   0xFF00FF00u
+#define AKIEGUI_BLUE    0xFF0000FFu
+#define AKIEGUI_WHITE   0xFFFFFFFFu
+#define AKIEGUI_BLACK   0xFF000000u
+#define AKIEGUI_YELLOW  0xFFFFFF00u
+#define AKIEGUI_CYAN    0xFF00FFFFu
+#define AKIEGUI_MAGENTA 0xFFFF00FFu
+#define AKIEGUI_GRAY    0xFF808080u
+#define AKIEGUI_LTGRAY  0xFFC0C0C0u
+#define AKIEGUI_DKGRAY  0xFF404040u
+#define AKIEGUI_TRANSP  0x00FFFF00u  /* 高 8 位 Alpha=0，兼顾旧值 0xFFFF00 */
 
 #endif

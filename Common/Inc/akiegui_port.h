@@ -36,7 +36,7 @@
 #elif defined(AkieGUI_GET_PRIMASK) || defined(AkieGUI_SET_PRIMASK) || \
       defined(AkieGUI_DISABLE_IRQ) || defined(AkieGUI_ENABLE_IRQ)
     #error "AkieGUI: define ALL of AkieGUI_GET_PRIMASK/AkieGUI_SET_PRIMASK/AkieGUI_DISABLE_IRQ/AkieGUI_ENABLE_IRQ, or none"
-#elif defined(__ARM_ARCH_PROFILE) && (__ARM_ARCH_PROFILE == 'M')
+#elif defined(__ARM_ARCH)
     /* Cortex-M 全系列：MRS/MSR PRIMASK + CPSID/CPSIE，无需厂商头文件 */
     #define AKIEGUI_PORT_ARCH_ARM 1
     static inline uint32_t AkieGUI_GET_PRIMASK(void) {
@@ -86,20 +86,8 @@
 #endif
 #endif
 
-/* ===== 终止性错误的停机点 =====
- * 默认关中断后死循环；桌面/测试端口可在强制包含的头文件里
- * 预先定义 AkieGUI_HALT() 覆盖它。
- */
-#ifndef AkieGUI_HALT
-#if defined(AkieGUI_ARCH_ARM)
-    #define AkieGUI_HALT() do { AkieGUI_DISABLE_IRQ(); for (;;) { __WFI(); } } while (0)
-#else
-    #define AkieGUI_HALT() do { for (;;) { } } while (0)
-#endif
-#endif
-
 /* ===== 临界区保护 ===== */
-#if AkieGUI_USE_FREERTOS
+#if AKIEGUI_USE_FREERTOS
     /* FreeRTOS：使用 OS 自带的临界区 */
     #include "FreeRTOS.h"
     #include "task.h"

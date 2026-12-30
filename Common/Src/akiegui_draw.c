@@ -116,27 +116,61 @@ void akiegui_draw_rect(
     if (fb == NULL) return;
     if (!akiegui_clip_rect(&cx, &cy, &cw, &ch)) return;
 
-#if AkieGUI_LCD_BPP == 16
-    uint16_t *fb16 = (uint16_t *)fb;
     for (row = 0; row < ch; row++) {
-        uint16_t *dst = fb16 + (uint32_t)(cy + row) * fb_width + cx;
+        uint32_t row_base = (uint32_t)(cy + row) * fb_width + cx;
         for (col = 0; col < cw; col++) {
-            dst[col] = color;
+            akiegui_fb_put_pixel(fb, row_base + col, color);
         }
     }
-#elif AkieGUI_LCD_BPP == 24 || AkieGUI_LCD_BPP == 32
-    uint32_t *fb32 = (uint32_t *)fb;
-    for (row = 0; row < ch; row++) {
-        uint32_t *dst = fb32 + (uint32_t)(cy + row) * fb_width + cx;
-        for (col = 0; col < cw; col++) {
-#if AkieGUI_LCD_BPP == 32 && AKIEGUI_ENABLE_BLEND
-            dst[col] = alpha_blend(dst[col], color);
-#else
-            dst[col] = color;
-#endif
+}
+
+/* 公共字模位图渲染：按帧缓冲边界把 1bpp 字模写入帧缓冲 */
+static void prv_draw_glyph_bitmap(
+    void *fb,
+    uint16_t x, uint16_t y,
+    const uint8_t *bitmap,
+    uint16_t glyph_w, uint16_t glyph_h,
+    akiegui_color_t color,
+    akiegui_color_t bg_color,
+    uint8_t transparent
+) {
+    uint32_t fb_width = g_akiegui.fb_width;
+    uint16_t clip_x0, clip_y0, clip_x1, clip_y1;
+    uint16_t row_start, row_end, col_start, col_end;
+    uint16_t bytes_per_row;
+    uint16_t row, byte_idx, bit;
+
+    if (fb_width == 0u || fb_height == 0u) return;
+    if (x >= fb_width || y >= fb_height) return;
+
+    rows = glyph_h;
+    cols = glyph_w;
+    if ((uint32_t)x + cols > fb_width) cols = (uint16_t)(fb_width - x);
+    if ((uint32_t)y + rows > fb_height) rows = (uint16_t)(fb_height - y);
+    if (cols == 0u || rows == 0u) return;
+
+    bytes_per_row = (uint16_t)((glyph_w + 7u) / 8u);
+
+    for (row = 0; row < rows; row++) {
+        for (byte_idx = 0; byte_idx < bytes_per_row; byte_idx++) {
+            uint8_t line_byte = bitmap[(uint32_t)row * bytes_per_row + byte_idx];
+            uint16_t start_col = (uint16_t)(byte_idx * 8u);
+            if (start_col >= col_end) break;
+
+            for (bit = 0; bit < 8u; bit++) {
+                uint16_t col = (uint16_t)(start_col + bit);
+                uint32_t fb_index;
+                if (col < col_start) continue;
+                if (col >= col_end) break;
+                fb_index = (uint32_t)(y + row) * fb_width + (uint32_t)(x + col);
+                if (line_byte & (1u << (7u - bit))) {
+                    akiegui_fb_put_pixel(fb, fb_index, color);
+                } else if (!transparent) {
+                    akiegui_fb_put_pixel(fb, fb_index, bg_color);
+                }
+            }
         }
     }
-#endif
 }
 
 /**
@@ -159,82 +193,15 @@ void akiegui_draw_char(
     uint8_t transparent,
     pFONT *font
 ) {
-    uint32_t fb_width = g_akiegui.fb_width;
-    uint16_t clip_x0, clip_y0, clip_x1, clip_y1;
-    uint16_t row_start, row_end, col_start, col_end;
-    uint16_t bytes_per_row;
     uint32_t glyph_offset;
-    uint16_t row, byte_idx, bit;
 
     if (fb == NULL || font == NULL || font->pTable == NULL) return;
     if (ch < 32 || ch > 126) return;
     if (font->Width == 0u || font->Height == 0u || font->Sizes == 0u) return;
-    if (!akiegui_draw_get_clip(&clip_x0, &clip_y0, &clip_x1, &clip_y1)) return;
-    if (x >= clip_x1 || y >= clip_y1) return;
-    if ((uint32_t)x + font->Width <= clip_x0 || (uint32_t)y + font->Height <= clip_y0) return;
-
-    row_start = (y < clip_y0) ? (uint16_t)(clip_y0 - y) : 0u;
-    col_start = (x < clip_x0) ? (uint16_t)(clip_x0 - x) : 0u;
-    row_end = ((uint32_t)y + font->Height > clip_y1) ? (uint16_t)(clip_y1 - y) : font->Height;
-    col_end = ((uint32_t)x + font->Width  > clip_x1) ? (uint16_t)(clip_x1 - x) : font->Width;
-    if (col_start >= col_end || row_start >= row_end) return;
 
     glyph_offset = (uint32_t)(uint16_t)(ch - 32) * font->Sizes;
-    bytes_per_row = (uint16_t)((font->Width + 7u) / 8u);
-
-#if AkieGUI_LCD_BPP == 16
-    uint16_t *fb16 = (uint16_t *)fb;
-    for (row = row_start; row < row_end; row++) {
-        for (byte_idx = (uint16_t)(col_start / 8u); byte_idx < bytes_per_row; byte_idx++) {
-            uint8_t data = font->pTable[glyph_offset + (uint32_t)row * bytes_per_row + byte_idx];
-            uint16_t start_col = (uint16_t)(byte_idx * 8u);
-            if (start_col >= col_end) break;
-
-            for (bit = 0; bit < 8u; bit++) {
-                uint16_t col = (uint16_t)(start_col + bit);
-                uint32_t fb_index;
-                if (col < col_start) continue;
-                if (col >= col_end) break;
-                fb_index = (uint32_t)(y + row) * fb_width + (uint32_t)(x + col);
-                if (data & (1u << (7u - bit))) {
-                    fb16[fb_index] = color;
-                } else if (!transparent) {
-                    fb16[fb_index] = bg_color;
-                }
-            }
-        }
-    }
-#elif AkieGUI_LCD_BPP == 24 || AkieGUI_LCD_BPP == 32
-    uint32_t *fb32 = (uint32_t *)fb;
-    for (row = row_start; row < row_end; row++) {
-        for (byte_idx = (uint16_t)(col_start / 8u); byte_idx < bytes_per_row; byte_idx++) {
-            uint8_t data = font->pTable[glyph_offset + (uint32_t)row * bytes_per_row + byte_idx];
-            uint16_t start_col = (uint16_t)(byte_idx * 8u);
-            if (start_col >= col_end) break;
-
-            for (bit = 0; bit < 8u; bit++) {
-                uint16_t col = (uint16_t)(start_col + bit);
-                uint32_t fb_index;
-                if (col < col_start) continue;
-                if (col >= col_end) break;
-                fb_index = (uint32_t)(y + row) * fb_width + (uint32_t)(x + col);
-                if (data & (1u << (7u - bit))) {
-#if AkieGUI_LCD_BPP == 32 && AKIEGUI_ENABLE_BLEND
-                    fb32[fb_index] = alpha_blend(fb32[fb_index], color);
-#else
-                    fb32[fb_index] = color;
-#endif
-                } else if (!transparent) {
-#if AkieGUI_LCD_BPP == 32 && AKIEGUI_ENABLE_BLEND
-                    fb32[fb_index] = alpha_blend(fb32[fb_index], bg_color);
-#else
-                    fb32[fb_index] = bg_color;
-#endif
-                }
-            }
-        }
-    }
-#endif
+    prv_draw_glyph_bitmap(fb, x, y, font->pTable + glyph_offset,
+                          font->Width, font->Height, color, bg_color, transparent);
 }
 
 /**
@@ -257,24 +224,15 @@ void akiegui_draw_chinese_char(
     uint8_t transparent,
     pFONT *font                 /* 中文字体 */
 ) {
-    uint32_t fb_width = g_akiegui.fb_width;
-    uint16_t clip_x0, clip_y0, clip_x1, clip_y1;
     uint16_t char_index = 0;
     uint16_t scan = 0;
-    uint16_t row_start, row_end, col_start, col_end;
-    uint16_t bytes_per_row;
-    uint16_t row, byte_idx, bit;
-    const uint8_t *char_data;
 
     if (fb == NULL || ch == NULL || font == NULL || font->pTable == NULL) return;
     if (font->Width == 0u || font->Height == 0u || font->Sizes < 2u) return;
     if (font->Table_Rows < 2u) return;
-    if (!akiegui_draw_get_clip(&clip_x0, &clip_y0, &clip_x1, &clip_y1)) return;
-    if (x >= clip_x1 || y >= clip_y1) return;
-    if ((uint32_t)x + font->Width <= clip_x0 || (uint32_t)y + font->Height <= clip_y0) return;
 
     /* 在字库中线性查找 GB2312 编码。字库每个字形占两行（位图行 + 编码行），
-     * 因此编码行索引为 fb_index+1，步进 2。读取前先做表尾检查。 */
+     * 因此编码行索引为 scan+1，步进 2。读取前先做表尾检查。 */
     while (1) {
         if ((uint32_t)(scan + 1u) >= font->Table_Rows) return;
         if (*(font->pTable + (uint32_t)(scan + 1u) * font->Sizes + 0u) == (uint8_t)ch[0] &&
@@ -286,68 +244,8 @@ void akiegui_draw_chinese_char(
         if (scan >= font->Table_Rows) return;
     }
 
-    char_data = font->pTable + (uint32_t)char_index * font->Sizes;
-    bytes_per_row = (uint16_t)((font->Width + 7u) / 8u);
-
-    row_start = (y < clip_y0) ? (uint16_t)(clip_y0 - y) : 0u;
-    col_start = (x < clip_x0) ? (uint16_t)(clip_x0 - x) : 0u;
-    row_end = ((uint32_t)y + font->Height > clip_y1) ? (uint16_t)(clip_y1 - y) : font->Height;
-    col_end = ((uint32_t)x + font->Width  > clip_x1) ? (uint16_t)(clip_x1 - x) : font->Width;
-    if (col_start >= col_end || row_start >= row_end) return;
-
-#if AkieGUI_LCD_BPP == 16
-    uint16_t *fb16 = (uint16_t *)fb;
-    for (row = row_start; row < row_end; row++) {
-        for (byte_idx = (uint16_t)(col_start / 8u); byte_idx < bytes_per_row; byte_idx++) {
-            uint8_t line_byte = char_data[(uint32_t)row * bytes_per_row + byte_idx];
-            uint16_t start_col = (uint16_t)(byte_idx * 8u);
-            if (start_col >= col_end) break;
-
-            for (bit = 0; bit < 8u; bit++) {
-                uint16_t col = (uint16_t)(start_col + bit);
-                uint32_t fb_index;
-                if (col < col_start) continue;
-                if (col >= col_end) break;
-                fb_index = (uint32_t)(y + row) * fb_width + (uint32_t)(x + col);
-                if (line_byte & (1u << (7u - bit))) {
-                    fb16[fb_index] = color;
-                } else if (!transparent) {
-                    fb16[fb_index] = bg_color;
-                }
-            }
-        }
-    }
-#elif AkieGUI_LCD_BPP == 24 || AkieGUI_LCD_BPP == 32
-    uint32_t *fb32 = (uint32_t *)fb;
-    for (row = row_start; row < row_end; row++) {
-        for (byte_idx = (uint16_t)(col_start / 8u); byte_idx < bytes_per_row; byte_idx++) {
-            uint8_t line_byte = char_data[(uint32_t)row * bytes_per_row + byte_idx];
-            uint16_t start_col = (uint16_t)(byte_idx * 8u);
-            if (start_col >= col_end) break;
-
-            for (bit = 0; bit < 8u; bit++) {
-                uint16_t col = (uint16_t)(start_col + bit);
-                uint32_t fb_index;
-                if (col < col_start) continue;
-                if (col >= col_end) break;
-                fb_index = (uint32_t)(y + row) * fb_width + (uint32_t)(x + col);
-                if (line_byte & (1u << (7u - bit))) {
-#if AkieGUI_LCD_BPP == 32 && AKIEGUI_ENABLE_BLEND
-                    fb32[fb_index] = alpha_blend(fb32[fb_index], color);
-#else
-                    fb32[fb_index] = color;
-#endif
-                } else if (!transparent) {
-#if AkieGUI_LCD_BPP == 32 && AKIEGUI_ENABLE_BLEND
-                    fb32[fb_index] = alpha_blend(fb32[fb_index], bg_color);
-#else
-                    fb32[fb_index] = bg_color;
-#endif
-                }
-            }
-        }
-    }
-#endif
+    prv_draw_glyph_bitmap(fb, x, y, font->pTable + (uint32_t)char_index * font->Sizes,
+                          font->Width, font->Height, color, bg_color, transparent);
 }
 
 /**
