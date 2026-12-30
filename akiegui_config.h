@@ -44,6 +44,13 @@
 #error "AkieGUI: AkieGUI_LCD_BPP must be 16 or 32 (24bpp is not supported yet)"
 #endif
 
+/* ============= 错误位置追踪配置 ============= */
+/* 0=精简模式（默认，零文件/函数名字符串开销，适合小 Flash MCU）
+ * 1=追踪模式（OnError 附带 file / func / line 源码位置，适合调试） */
+#ifndef AKIEGUI_ERROR_TRACE
+#define AKIEGUI_ERROR_TRACE 0
+#endif
+
 /* ============= 颜色混合模式配置 ============= */
 #ifndef AKIEGUI_ENABLE_BLEND
 #define AKIEGUI_ENABLE_BLEND 0
