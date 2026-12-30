@@ -8,6 +8,7 @@
  * 许可证: Apache 2.0
  * 联系方式: xuelin-sherlyn@outlook.com
  * B站: https://space.bilibili.com/1815675515
+ * 修改部分: 量子白羊 <2829478110@qq.com>
  */
 #include "akiegui_button.h"
 #include "akiegui_error.h"
@@ -33,30 +34,23 @@ static uint8_t g_button_count = 0;
 */
 static void button_draw(AkieGUI_Widget_T *widget, void *fb) {
     Button_Private *priv = (Button_Private*)widget->priv;
+    pFONT *font = (pFONT*)widget->font;
     
     /* 选择背景色 */
-    akiegui_color_t bg = priv->bg_color;
+    akiegui_color_t bg = widget->back_color;
     if (widget->state & AKIEGUI_STATE_PRESSED) {
         bg = priv->press_color;
     }
     
-    /* 绘制背景 */
+    /* 绘制背景与边框 */
     akiegui_draw_rect(fb, widget->x, widget->y, widget->w, widget->h, bg);
-    
-    /* 绘制边框 */
-    if (widget->border_width > 0) {
-        akiegui_draw_rect(fb, widget->x, widget->y, widget->w, widget->border_width, widget->border_color);
-        akiegui_draw_rect(fb, widget->x, widget->y + widget->h - widget->border_width, 
-                         widget->w, widget->border_width, widget->border_color);
-        akiegui_draw_rect(fb, widget->x, widget->y, widget->border_width, widget->h, widget->border_color);
-        akiegui_draw_rect(fb, widget->x + widget->w - widget->border_width, widget->y, 
-                         widget->border_width, widget->h, widget->border_color);
-    }
+    akiegui_draw_border(fb, widget->x, widget->y, widget->w, widget->h,
+                        widget->border_width, widget->border_color);
     
     /* 绘制文字 - 居中；放不下时截断并加 ... */
-    if (priv->text[0] != '\0' && priv->font) {
-        uint16_t text_w = akiegui_text_width(priv->text, priv->font);
-        uint16_t text_h = priv->font->Height;
+    if (priv->text[0] != '\0' && font) {
+        uint16_t text_w = akiegui_text_width(priv->text, font);
+        uint16_t text_h = font->Height;
         const char *text = priv->text;
         char fitted[sizeof(priv->text) + 4];
 
@@ -65,7 +59,7 @@ static void button_draw(AkieGUI_Widget_T *widget, void *fb) {
             return;
         }
         if (text_w > widget->w) {
-            text_w = akiegui_text_ellipsis(fitted, sizeof(fitted), priv->text, widget->w, priv->font);
+            text_w = akiegui_text_ellipsis(fitted, sizeof(fitted), priv->text, widget->w, font);
             if (text_w == 0) {
                 widget->dirty = 0;
                 return;
@@ -77,7 +71,7 @@ static void button_draw(AkieGUI_Widget_T *widget, void *fb) {
         uint16_t start_y = widget->y + (widget->h - text_h) / 2;
         
         akiegui_draw_string(fb, start_x, start_y, text,
-                           priv->text_color, bg, 1, priv->font);
+                           widget->forg_color, bg, 1, font);
     }
     
     widget->dirty = 0;
@@ -116,11 +110,8 @@ AkieGUI_Widget_T* AkieGUI_Button_Create(
     
     if (text) strncpy(priv->text, text, sizeof(priv->text) - 1);
     
-    /* 颜色转换 */
-    priv->text_color = akiegui_argb888_to_native(text_color);
-    priv->bg_color = akiegui_argb888_to_native(bg_color);
+    /* 颜色转换与基类样式复用 */
     priv->press_color = akiegui_argb888_to_native(press_color);
-    priv->font = &ASCII_8x16;
     
     widget->type = AKIEGUI_WIDGET_BUTTON;
     widget->x = x;
@@ -128,8 +119,11 @@ AkieGUI_Widget_T* AkieGUI_Button_Create(
     widget->w = w;
     widget->h = h;
     widget->state = AKIEGUI_STATE_VISIBLE | AKIEGUI_STATE_ENABLED;
+    widget->forg_color = akiegui_argb888_to_native(text_color);
+    widget->back_color = akiegui_argb888_to_native(bg_color);
     widget->border_color = akiegui_argb888_to_native(0xFF000000);
     widget->border_width = 1;
+    widget->font = &ASCII_8x16;
     widget->dirty = 1;
     widget->draw = button_draw;
     widget->priv = priv;
@@ -149,9 +143,8 @@ void AkieGUI_Button_SetFont(AkieGUI_Widget_T *widget, pFONT *font) {
         return;
     }
     
-    Button_Private *priv = (Button_Private*)widget->priv;
-    priv->font = font;
-    widget->dirty = 1;  /* 标记需要重绘 */
+    widget->font = font;
+    AkieGUI_Widget_MarkDirty(widget);
 }
 
 /**
@@ -168,7 +161,7 @@ void AkieGUI_Button_SetText(AkieGUI_Widget_T *widget, const char *text) {
     Button_Private *priv = (Button_Private*)widget->priv;
     strncpy(priv->text, text, sizeof(priv->text) - 1);
     priv->text[sizeof(priv->text) - 1] = '\0';  /* 确保结尾有\0 */
-    widget->dirty = 1;  /* 标记需要重绘 */
+    AkieGUI_Widget_MarkDirty(widget);
 }
 
 /**
@@ -190,10 +183,10 @@ void AkieGUI_Button_SetColors(
     }
     
     Button_Private *priv = (Button_Private*)widget->priv;
-    priv->text_color = akiegui_argb888_to_native(text_color);
-    priv->bg_color = akiegui_argb888_to_native(bg_color);
+    widget->forg_color = akiegui_argb888_to_native(text_color);
+    widget->back_color = akiegui_argb888_to_native(bg_color);
     priv->press_color = akiegui_argb888_to_native(press_color);
-    widget->dirty = 1;
+    AkieGUI_Widget_MarkDirty(widget);
 }
 
 void AkieGUI_Button_DeInit(void) {

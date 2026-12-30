@@ -29,6 +29,21 @@ void akiegui_draw_rect(
     akiegui_color_t color
 );
 
+/* 绘制矩形边框（零成本内联，供各控件复用） */
+static inline void akiegui_draw_border(
+    void *fb,
+    uint16_t x, uint16_t y,
+    uint16_t w, uint16_t h,
+    uint8_t border_width,
+    akiegui_color_t color
+) {
+    if (border_width == 0u || w == 0u || h == 0u) return;
+    akiegui_draw_rect(fb, x, y, w, border_width, color);
+    akiegui_draw_rect(fb, x, (uint16_t)(y + h - border_width), w, border_width, color);
+    akiegui_draw_rect(fb, x, y, border_width, h, color);
+    akiegui_draw_rect(fb, (uint16_t)(x + w - border_width), y, border_width, h, color);
+}
+
 /* 绘制字符 */
 void akiegui_draw_char(
     void *fb,

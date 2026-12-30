@@ -8,6 +8,7 @@
  * 许可证: Apache 2.0
  * 联系方式: xuelin-sherlyn@outlook.com
  * B站: https://space.bilibili.com/1815675515
+ * 修改部分: 量子白羊 <2829478110@qq.com>
  */
 #include "akiegui_progress.h"
 #include "akiegui_error.h"
@@ -28,9 +29,10 @@ static uint8_t g_progress_count = 0;
 
 static void progress_draw(AkieGUI_Widget_T *widget, void *fb) {
     Progress_Private *priv = (Progress_Private*)widget->priv;
+    pFONT *font = (pFONT*)widget->font;
 
     /* 背景 */
-    akiegui_draw_rect(fb, widget->x, widget->y, widget->w, widget->h, priv->bg_color);
+    akiegui_draw_rect(fb, widget->x, widget->y, widget->w, widget->h, widget->back_color);
 
     /* 进度条宽度（像素整数） */
     uint16_t fill_w = 0;
@@ -42,38 +44,32 @@ static void progress_draw(AkieGUI_Widget_T *widget, void *fb) {
     }
 
     /* 边框 */
-    if (priv->border_width > 0) {
-        akiegui_draw_rect(fb, widget->x, widget->y, widget->w, priv->border_width, priv->border_color);
-        akiegui_draw_rect(fb, widget->x, widget->y + widget->h - priv->border_width,
-                          widget->w, priv->border_width, priv->border_color);
-        akiegui_draw_rect(fb, widget->x, widget->y, priv->border_width, widget->h, priv->border_color);
-        akiegui_draw_rect(fb, widget->x + widget->w - priv->border_width, widget->y,
-                          priv->border_width, widget->h, priv->border_color);
-    }
+    akiegui_draw_border(fb, widget->x, widget->y, widget->w, widget->h,
+                        widget->border_width, widget->border_color);
 
     /* 百分比文字：放不下时截断并加 ... */
-    if (priv->show_percent && priv->font) {
+    if (priv->show_percent && font) {
         char buf[8];
         char fitted[12];
         uint16_t percent = (uint16_t)((uint32_t)priv->value * 100 / priv->max);
         snprintf(buf, sizeof(buf), "%d%%", percent);
-        uint16_t tw = akiegui_text_width(buf, priv->font);
-        uint16_t th = priv->font->Height;
+        uint16_t tw = akiegui_text_width(buf, font);
+        uint16_t th = font->Height;
         const char *text = buf;
 
         if (th <= widget->h) {
             if (tw > widget->w) {
-                tw = akiegui_text_ellipsis(fitted, sizeof(fitted), buf, widget->w, priv->font);
+                tw = akiegui_text_ellipsis(fitted, sizeof(fitted), buf, widget->w, font);
                 text = fitted;
             }
             if (tw > 0) {
                 uint16_t tx = widget->x + (widget->w - tw) / 2;
                 uint16_t ty = widget->y + (widget->h - th) / 2;
                 akiegui_draw_string(fb, tx, ty, text,
-                                    priv->text_color,
-                                    priv->bg_color,
+                                    widget->forg_color,
+                                    widget->back_color,
                                     1,
-                                    priv->font);
+                                    font);
             }
         }
     }
@@ -101,10 +97,7 @@ AkieGUI_Widget_T* AkieGUI_Progress_Create(
 
     priv->value = 0;
     priv->max = (max == 0) ? 1 : max;
-    priv->bg_color = akiegui_argb888_to_native(bg_color);
     priv->bar_color = akiegui_argb888_to_native(bar_color);
-    priv->border_color = akiegui_argb888_to_native(0xFF000000);
-    priv->border_width = 1;
     priv->show_percent = 0;
 
     widget->x = x;
@@ -113,6 +106,9 @@ AkieGUI_Widget_T* AkieGUI_Progress_Create(
     widget->h = h;
     widget->type = AKIEGUI_WIDGET_PROGRESS;
     widget->state = AKIEGUI_STATE_VISIBLE | AKIEGUI_STATE_ENABLED;
+    widget->back_color = akiegui_argb888_to_native(bg_color);
+    widget->border_color = akiegui_argb888_to_native(0xFF000000);
+    widget->border_width = 1;
     widget->dirty = 1;
     widget->draw = progress_draw;
     widget->priv = priv;
@@ -130,7 +126,7 @@ void AkieGUI_Progress_SetValue(AkieGUI_Widget_T *widget, uint16_t value) {
     if (value > priv->max) value = priv->max;
     if (priv->value == value) return;
     priv->value = value;
-    widget->dirty = 1;
+    AkieGUI_Widget_MarkDirty(widget);
 }
 
 void AkieGUI_Progress_SetMax(AkieGUI_Widget_T *widget, uint16_t max) {
@@ -142,7 +138,7 @@ void AkieGUI_Progress_SetMax(AkieGUI_Widget_T *widget, uint16_t max) {
     if (max == 0) return;
     priv->max = max;
     if (priv->value > max) priv->value = max;
-    widget->dirty = 1;
+    AkieGUI_Widget_MarkDirty(widget);
 }
 
 void AkieGUI_Progress_SetColor(AkieGUI_Widget_T *widget, uint32_t bar_color) {
@@ -151,9 +147,10 @@ void AkieGUI_Progress_SetColor(AkieGUI_Widget_T *widget, uint32_t bar_color) {
         return;
     }
     Progress_Private *priv = (Progress_Private*)widget->priv;
-    if (priv->bar_color == bar_color) return;
-    priv->bar_color = bar_color;
-    widget->dirty = 1;
+    akiegui_color_t native = akiegui_argb888_to_native(bar_color);
+    if (priv->bar_color == native) return;
+    priv->bar_color = native;
+    AkieGUI_Widget_MarkDirty(widget);
 }
 
 void AkieGUI_Progress_ShowPercent(AkieGUI_Widget_T *widget,
@@ -166,9 +163,9 @@ void AkieGUI_Progress_ShowPercent(AkieGUI_Widget_T *widget,
     }
     Progress_Private *priv = (Progress_Private*)widget->priv;
     priv->show_percent = enable;
-    priv->font = font;
-    priv->text_color = akiegui_argb888_to_native(text_color);
-    widget->dirty = 1;
+    widget->font = font;
+    widget->forg_color = akiegui_argb888_to_native(text_color);
+    AkieGUI_Widget_MarkDirty(widget);
 }
 
 void AkieGUI_Progress_DeInit(void) {

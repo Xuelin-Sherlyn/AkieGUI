@@ -16,25 +16,20 @@
 #include "akiegui_widget.h"
 #include "akiegui_font_ascii.h"
 
+/* 进度条私有数据（通用样式复用 AkieGUI_Widget_T 的 forg/back/border/font） */
 typedef struct {
     uint16_t value;
     uint16_t max;
     akiegui_color_t bar_color;
-    akiegui_color_t bg_color;
-    akiegui_color_t border_color;
-    uint8_t border_width;
-
     uint8_t show_percent;
-    pFONT *font;
-    akiegui_color_t text_color;
 } Progress_Private;
 
 AkieGUI_Widget_T* AkieGUI_Progress_Create(
     uint16_t x, uint16_t y,
     uint16_t w, uint16_t h,
     uint16_t max,
-    uint32_t bg_color,    /* RGB888 */
-    uint32_t bar_color    /* RGB888 */
+    uint32_t bg_color,    /* ARGB8888 */
+    uint32_t bar_color    /* ARGB8888 */
 );
 
 void AkieGUI_Progress_SetValue(AkieGUI_Widget_T *widget, uint16_t value);
