@@ -16,6 +16,11 @@
 #include "akiegui_color.h"
 #include "akiegui_font_ascii.h"
 
+/* 设置/重置绘制裁剪区（DWM 局部脏区合成使用） */
+void akiegui_draw_set_clip(uint16_t x, uint16_t y, uint16_t w, uint16_t h);
+void akiegui_draw_reset_clip(void);
+int  akiegui_draw_get_clip(uint16_t *x0, uint16_t *y0, uint16_t *x1, uint16_t *y1);
+
 /* 绘制矩形 */
 void akiegui_draw_rect(
     void *fb,

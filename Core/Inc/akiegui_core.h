@@ -14,17 +14,19 @@
  * 许可证: Apache 2.0
  * 联系方式: xuelin-sherlyn@outlook.com
  * B站: https://space.bilibili.com/1815675515
+ * 修改部分: 量子白羊 <2829478110@qq.com>
  */
 #ifndef __AKIEGUI_CORE_H__
 #define __AKIEGUI_CORE_H__
 
 #include "akiegui_config.h"
 #include "akiegui_memory.h"
+#include <stddef.h>
 
 /* ============= 图形库主结构 ============= */
 typedef struct {
     /* ----- TE同步（唯一硬件依赖）----- */
-    #if AkieGUI_TE_MODE == AkieGUI_KE_TE_EN
+    #if AKIEGUI_TE_MODE == AKIEGUI_KE_TE_EN
     volatile uint8_t te_pending;    /* 传输等待标志 */
     #endif
     
@@ -62,7 +64,7 @@ extern AkieGUI_T g_akiegui;
  *        无论DMA2D、BDMA、SPI、TIMER、GPIO中断，只要传输完成就调它
  */
 static inline void AkieGUI_TransmitEnd(void) {
-#if AkieGUI_TE_MODE == AkieGUI_KE_TE_EN
+#if AKIEGUI_TE_MODE == AKIEGUI_KE_TE_EN
     g_akiegui.te_pending = 0;
 #else
     /* 无TE模式：空操作，编译优化掉 */
@@ -73,7 +75,7 @@ static inline void AkieGUI_TransmitEnd(void) {
  * @brief 用户发送帧时调用此函数
  */
 static inline void AkieGUI_SendFrame(uint8_t *data, uint32_t len) {
-#if AkieGUI_TE_MODE == AkieGUI_KE_TE_EN
+#if AKIEGUI_TE_MODE == AKIEGUI_KE_TE_EN
     g_akiegui.te_pending = 1;  /* 置位等待标志 */
 #endif
     if (g_akiegui.send_frame) {
@@ -85,7 +87,7 @@ static inline void AkieGUI_SendFrame(uint8_t *data, uint32_t len) {
  * @brief 用户发送区域时调用此函数
  */
 static inline void AkieGUI_SendRegion(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint8_t *data) {
-#if AkieGUI_TE_MODE == AkieGUI_KE_TE_EN
+#if AKIEGUI_TE_MODE == AKIEGUI_KE_TE_EN
     g_akiegui.te_pending = 1;
 #endif
     if (g_akiegui.send_region) {
@@ -97,7 +99,7 @@ static inline void AkieGUI_SendRegion(uint16_t x, uint16_t y, uint16_t w, uint16
  * @brief 等待上一帧传输完成
  */
 static inline void AkieGUI_WaitTE(void) {
-#if AkieGUI_TE_MODE == AkieGUI_KE_TE_EN
+#if AKIEGUI_TE_MODE == AKIEGUI_KE_TE_EN
     while (g_akiegui.te_pending);
 #endif
 }
@@ -146,7 +148,10 @@ static inline void AkieGUI_SwapBuffer(void) {
  * @brief 提交整帧到屏幕
  */
 static inline int AkieGUI_Commit(void) {
-    AkieGUI_SendFrame((uint8_t*)g_akiegui.draw_fb, g_akiegui.fb_size);
+    if (g_akiegui.draw_fb == NULL || g_akiegui.send_frame == NULL) {
+        return -1;
+    }
+    AkieGUI_SendFrame((uint8_t *)g_akiegui.draw_fb, g_akiegui.fb_size);
     return 0;
 }
 
@@ -154,6 +159,7 @@ static inline int AkieGUI_Commit(void) {
  * @brief 提交区域到屏幕
  */
 static inline int AkieGUI_CommitRegion(uint16_t x, uint16_t y, uint16_t w, uint16_t h) {
+    if (g_akiegui.draw_fb == NULL || g_akiegui.fb_width == 0u || g_akiegui.fb_height == 0u) return -1;
     if (x >= g_akiegui.fb_width || y >= g_akiegui.fb_height) return -1;
     if (x + w > g_akiegui.fb_width) w = g_akiegui.fb_width - x;
     if (y + h > g_akiegui.fb_height) h = g_akiegui.fb_height - y;
@@ -163,7 +169,7 @@ static inline int AkieGUI_CommitRegion(uint16_t x, uint16_t y, uint16_t w, uint1
     uint32_t offset = (y * g_akiegui.fb_width + x) * bytes_per_pixel;
 
     // 一次发送整个矩形区域
-    AkieGUI_SendRegion(x, y, w, h, (uint8_t*)g_akiegui.draw_fb + offset);
+    AkieGUI_SendRegion(x, y, w, h, (uint8_t *)g_akiegui.draw_fb + offset);
     AkieGUI_WaitTE();
 
     return 0;

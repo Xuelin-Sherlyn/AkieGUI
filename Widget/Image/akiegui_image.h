@@ -15,12 +15,12 @@
 #include "akiegui_widget.h"
 #include "akiegui_color.h"
 
-/* 图片信息结构体 - 数据格式固定为 RGB888 */
+/* 图片信息结构体 - 数据格式固定为 ARGB8888 (A,R,G,B 字节顺序，每像素 4 字节) */
 typedef struct {
     uint16_t width;
     uint16_t height;
-    const void* data;        /* RGB888 数据指针 (R,G,B 顺序) */
-    uint32_t data_size;         /* 数据大小（字节） */
+    const void* data;           /* ARGB8888 数据指针 (A,R,G,B 顺序) */
+    uint32_t data_size;         /* 数据大小（字节，至少 width * height * 4） */
 } AkieGUI_Image_Info_T;
 
 /* 创建图片控件 */

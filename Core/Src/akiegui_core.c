@@ -15,6 +15,7 @@
  * 许可证: Apache 2.0
  * 联系方式: xuelin-sherlyn@outlook.com
  * B站: https://space.bilibili.com/1815675515
+ * 修改部分: 量子白羊 <2829478110@qq.com>
  */
 #include "akiegui.h"
 #include "akiegui_core.h"
@@ -26,7 +27,7 @@
 
 /* 全局实例定义 */
 AkieGUI_T g_akiegui = {
-#if AkieGUI_TE_MODE == AkieGUI_KE_TE_EN
+#if AKIEGUI_TE_MODE == AKIEGUI_KE_TE_EN
     .te_pending = 0,
 #endif
     .send_frame = NULL,
@@ -60,11 +61,11 @@ int AkieGUI_FBInit(void) {
     }
 
     /* 计算帧缓冲大小 */
-    uint32_t bytes_per_pixel = AkieGUI_LCD_BPP / 8;
+    uint32_t bytes_per_pixel = AKIEGUI_LCD_BPP / 8;
     if (bytes_per_pixel == 0) bytes_per_pixel = 2;  /* 默认RGB565 */
     
-    uint32_t fb_size = AkieGUI_LCD_WIDTH * AkieGUI_LCD_HEIGHT * bytes_per_pixel;
-    fb_size = AkieGUI_ALIGN_UP(fb_size, AkieGUI_ALIGN);
+    uint32_t fb_size = AKIEGUI_LCD_WIDTH * AKIEGUI_LCD_HEIGHT * bytes_per_pixel;
+    fb_size = AKIEGUI_ALIGN_UP(fb_size, AKIEGUI_ALIGN);
     
     /* 分配缓冲区1 */
     g_akiegui.fb1 = (uint8_t*)AkieGUI_MemAllocAlign(fb_size, 32);
@@ -74,7 +75,7 @@ int AkieGUI_FBInit(void) {
     }
     
     /* 分配缓冲区2（如果需要）*/
-    if (AkieGUI_DOUBLE_BUFFER_MODE) {
+    if (AKIEGUI_DOUBLE_BUFFER_MODE) {
         g_akiegui.fb2 = (uint8_t*)AkieGUI_MemAllocAlign(fb_size, 32);
         if (!g_akiegui.fb2) {
             AkieGUI_MemFree(g_akiegui.fb1);
@@ -91,14 +92,14 @@ int AkieGUI_FBInit(void) {
     }
     
     /* 保存参数 */
-    g_akiegui.fb_width = AkieGUI_LCD_WIDTH;
-    g_akiegui.fb_height = AkieGUI_LCD_HEIGHT;
-    g_akiegui.fb_bpp = AkieGUI_LCD_BPP;
+    g_akiegui.fb_width = AKIEGUI_LCD_WIDTH;
+    g_akiegui.fb_height = AKIEGUI_LCD_HEIGHT;
+    g_akiegui.fb_bpp = AKIEGUI_LCD_BPP;
     g_akiegui.fb_size = fb_size;
-    g_akiegui.double_buffer = AkieGUI_DOUBLE_BUFFER_MODE;
-    g_akiegui.screen_width = AkieGUI_LCD_WIDTH;
-    g_akiegui.screen_height = AkieGUI_LCD_HEIGHT;
-    g_akiegui.screen_bpp = AkieGUI_LCD_BPP;
+    g_akiegui.double_buffer = AKIEGUI_DOUBLE_BUFFER_MODE;
+    g_akiegui.screen_width = AKIEGUI_LCD_WIDTH;
+    g_akiegui.screen_height = AKIEGUI_LCD_HEIGHT;
+    g_akiegui.screen_bpp = AKIEGUI_LCD_BPP;
     g_fb_owned = 1;
     
     return 0;
