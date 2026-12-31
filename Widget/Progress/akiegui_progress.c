@@ -48,30 +48,13 @@ static void progress_draw(AkieGUI_Widget_T *widget, void *fb) {
                         widget->border_width, widget->border_color);
 
     /* 百分比文字：放不下时截断并加 ... */
-    if (priv->show_percent && font) {
+    if (priv->show_percent && font && font->Height <= widget->h) {
         char buf[8];
-        char fitted[12];
         uint16_t percent = (uint16_t)((uint32_t)priv->value * 100 / priv->max);
+        uint16_t ty = (uint16_t)(widget->y + (widget->h - font->Height) / 2u);
         snprintf(buf, sizeof(buf), "%d%%", percent);
-        uint16_t tw = akiegui_text_width(buf, font);
-        uint16_t th = font->Height;
-        const char *text = buf;
-
-        if (th <= widget->h) {
-            if (tw > widget->w) {
-                tw = akiegui_text_ellipsis(fitted, sizeof(fitted), buf, widget->w, font);
-                text = fitted;
-            }
-            if (tw > 0) {
-                uint16_t tx = widget->x + (widget->w - tw) / 2;
-                uint16_t ty = widget->y + (widget->h - th) / 2;
-                akiegui_draw_string(fb, tx, ty, text,
-                                    widget->forg_color,
-                                    widget->back_color,
-                                    1,
-                                    font);
-            }
-        }
+        akiegui_draw_string_ellipsis(fb, widget->x, ty, widget->w, 1u,
+                                     buf, widget->forg_color, widget->back_color, 1u, font);
     }
 
     widget->dirty = 0;

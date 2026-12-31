@@ -16,6 +16,7 @@
  * 许可证: Apache 2.0
  * 联系方式: xuelin-sherlyn@outlook.com
  * B站: https://space.bilibili.com/1815675515
+ * 修改部分: 量子白羊 <2829478110@qq.com>
  */
 #ifndef __AKIEGUI_H__
 #define __AKIEGUI_H__
@@ -31,11 +32,17 @@ extern "C" {
 #include "akiegui_core.h"
 #include "akiegui_font.h"
 #include "akiegui_color.h"
+#include "akiegui_draw.h"
 #include "akiegui_widget.h"
 #include "akiegui_button.h"
 #include "akiegui_image.h"
 #include "akiegui_label.h"
 #include "akiegui_progress.h"
+#include "akiegui_panel.h"
+#include "akiegui_badge.h"
+#include "akiegui_number_input.h"
+#include "akiegui_table.h"
+#include "akiegui_canvas.h"
 
 #ifdef __cplusplus
 }
@@ -43,7 +50,7 @@ extern "C" {
 
 /* 版本信息 */
 #define AKIEGUI_VERSION_MAJOR    0
-#define AKIEGUI_VERSION_MINOR    8
-#define AKIEGUI_VERSION_PATCH    3
+#define AKIEGUI_VERSION_MINOR    9
+#define AKIEGUI_VERSION_PATCH    0
 
 #endif

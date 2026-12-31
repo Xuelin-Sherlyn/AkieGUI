@@ -15,6 +15,11 @@ add_library(AkieGUI STATIC
 	Widget/Image/akiegui_image.c
 	Widget/Label/akiegui_label.c
 	Widget/Progress/akiegui_progress.c
+	Widget/Panel/akiegui_panel.c
+	Widget/Badge/akiegui_badge.c
+	Widget/NumberInput/akiegui_number_input.c
+	Widget/Table/akiegui_table.c
+	Widget/Canvas/akiegui_canvas.c
 	Fonts/akiegui_font_ascii.c
 	Fonts/akiegui_font_chinese.c
 )
@@ -36,6 +41,11 @@ target_include_directories(AkieGUI PUBLIC
 	"${CMAKE_CURRENT_SOURCE_DIR}/Widget/Image"
 	"${CMAKE_CURRENT_SOURCE_DIR}/Widget/Label"
 	"${CMAKE_CURRENT_SOURCE_DIR}/Widget/Progress"
+	"${CMAKE_CURRENT_SOURCE_DIR}/Widget/Panel"
+	"${CMAKE_CURRENT_SOURCE_DIR}/Widget/Badge"
+	"${CMAKE_CURRENT_SOURCE_DIR}/Widget/NumberInput"
+	"${CMAKE_CURRENT_SOURCE_DIR}/Widget/Table"
+	"${CMAKE_CURRENT_SOURCE_DIR}/Widget/Canvas"
 	"${CMAKE_CURRENT_SOURCE_DIR}/Fonts"
 )
 
