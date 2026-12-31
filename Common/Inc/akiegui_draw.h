@@ -151,4 +151,18 @@ uint16_t akiegui_text_ellipsis_mixed(char *dst, uint16_t dst_size,
                                      const char *src, uint16_t max_width,
                                      pFONT *chinese_font, pFONT *ascii_font);
 
+/* 在 max_width 内绘制中英混排字符串（超宽自动加 "..."；center=1 居中，0 左对齐） */
+void akiegui_draw_chinese_string_ellipsis(
+    void *fb,
+    uint16_t x, uint16_t y,
+    uint16_t max_width,
+    uint8_t center,
+    const char *str,
+    akiegui_color_t color,
+    akiegui_color_t bg_color,
+    uint8_t transparent,
+    pFONT *chinese_font,
+    pFONT *ascii_font
+);
+
 #endif

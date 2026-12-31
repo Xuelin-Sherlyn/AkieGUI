@@ -258,7 +258,8 @@ AKIEGUI_BLACK    0xFF000000
 | `akiegui_draw_char(fb, x, y, ch, color, bg, transparent, font)` | 绘制单个字符 |
 | `akiegui_draw_chinese_char(fb, x, y, ch, color, bg, transparent, font)` | 绘制单个中文字符 |
 | `akiegui_draw_string(fb, x, y, str, color, bg, transparent, font)` | 绘制字符串 |
-| `akiegui_draw_string_ellipsis(fb, x, y, max_w, center, str, ...)` | 限宽绘制字符串（超宽自动加 `...`） |
+| `akiegui_draw_string_ellipsis(fb, x, y, max_w, center, str, ...)` | 限宽绘制 ASCII 字符串（超宽自动加 `...`） |
+| `akiegui_draw_chinese_string_ellipsis(fb, x, y, max_w, center, str, ...)` | 限宽绘制中英混排字符串（超宽自动加 `...`） |
 | `akiegui_draw_chinese_string(fb, x, y, str, color, bg, transparent, font)` | 绘制中文字符串 |
 | `akiegui_text_width(str, font)` | 计算字符串宽度 |
 

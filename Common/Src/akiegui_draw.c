@@ -672,3 +672,39 @@ void akiegui_draw_string_ellipsis(
     tx = (center && max_width > tw) ? (uint16_t)(x + (max_width - tw) / 2u) : x;
     akiegui_draw_string(fb, tx, y, text, color, bg_color, transparent, font);
 }
+
+void akiegui_draw_chinese_string_ellipsis(
+    void *fb,
+    uint16_t x, uint16_t y,
+    uint16_t max_width,
+    uint8_t center,
+    const char *str,
+    akiegui_color_t color,
+    akiegui_color_t bg_color,
+    uint8_t transparent,
+    pFONT *chinese_font,
+    pFONT *ascii_font
+) {
+    char fitted[68];
+    const char *text;
+    uint16_t tw;
+    uint16_t tx;
+
+    if (fb == NULL || str == NULL || str[0] == '\0' ||
+        chinese_font == NULL || ascii_font == NULL || max_width == 0u) {
+        return;
+    }
+
+    text = str;
+    tw = akiegui_text_width_mixed(str, chinese_font, ascii_font);
+    if (tw > max_width) {
+        tw = akiegui_text_ellipsis_mixed(fitted, (uint16_t)sizeof(fitted), str,
+                                         max_width, chinese_font, ascii_font);
+        text = fitted;
+    }
+    if (tw == 0u) return;
+
+    tx = (center && max_width > tw) ? (uint16_t)(x + (max_width - tw) / 2u) : x;
+    akiegui_draw_chinese_string(fb, tx, y, text, color, bg_color, transparent,
+                                chinese_font, ascii_font);
+}

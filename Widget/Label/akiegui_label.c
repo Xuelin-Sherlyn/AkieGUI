@@ -45,31 +45,11 @@ static void label_draw(AkieGUI_Widget_T *widget, void *fb) {
     }
     
     /* 画文字 - 居中；放不下时截断并加 ... */
-    if (priv->text[0] != '\0' && ascii_font) {
-        uint16_t text_w = akiegui_text_width(priv->text, ascii_font);
-        uint16_t text_h = ascii_font->Height;
-        const char *text = priv->text;
-        char fitted[sizeof(priv->text) + 4];
-
-        if (text_h > widget->h) {
-            widget->dirty = 0;
-            return;
-        }
-        if (text_w > widget->w) {
-            text_w = akiegui_text_ellipsis(fitted, sizeof(fitted), priv->text, widget->w, ascii_font);
-            if (text_w == 0) {
-                widget->dirty = 0;
-                return;
-            }
-            text = fitted;
-        }
-
-        uint16_t start_x = widget->x + (widget->w - text_w) / 2;
-        uint16_t start_y = widget->y + (widget->h - text_h) / 2;
-
-        akiegui_draw_string(fb, start_x, start_y, text,
-                       widget->forg_color, widget->back_color, 
-                       priv->transparent, ascii_font);
+    if (priv->text[0] != '\0' && ascii_font && ascii_font->Height <= widget->h) {
+        uint16_t start_y = (uint16_t)(widget->y + (widget->h - ascii_font->Height) / 2u);
+        akiegui_draw_string_ellipsis(fb, widget->x, start_y, widget->w, 1u,
+                                     priv->text, widget->forg_color, widget->back_color,
+                                     priv->transparent, ascii_font);
     }
     
     widget->dirty = 0;
@@ -88,37 +68,12 @@ static void label_draw_mixed(AkieGUI_Widget_T* label, void *fb) {
     if (!priv->transparent) {
         akiegui_draw_rect(fb, label->x, label->y, label->w, label->h, label->back_color);
     }
-    if (!priv->chinese_font || !ascii_font) {
-        label->dirty = 0;
-        return;
+    if (priv->chinese_font && ascii_font && priv->chinese_font->Height <= label->h) {
+        uint16_t ty = (uint16_t)(label->y + (label->h - priv->chinese_font->Height) / 2u);
+        akiegui_draw_chinese_string_ellipsis(fb, label->x, ty, label->w, 1u,
+                                             priv->text, label->forg_color, label->back_color,
+                                             priv->transparent, priv->chinese_font, ascii_font);
     }
-
-    uint16_t text_w = akiegui_text_width_mixed(priv->text, priv->chinese_font, ascii_font);
-    uint16_t text_h = priv->chinese_font->Height;
-    const char *text = priv->text;
-    char fitted[sizeof(priv->text) + 4];
-
-    if (text_h > label->h) {
-        label->dirty = 0;
-        return;
-    }
-    if (text_w > label->w) {
-        text_w = akiegui_text_ellipsis_mixed(fitted, sizeof(fitted), priv->text, label->w,
-                                             priv->chinese_font, ascii_font);
-        if (text_w == 0) {
-            label->dirty = 0;
-            return;
-        }
-        text = fitted;
-    }
-
-    uint16_t tx = label->x + (label->w - text_w) / 2;
-    uint16_t ty = label->y + (label->h - text_h) / 2;
-
-    akiegui_draw_chinese_string(fb, tx, ty, text,
-        label->forg_color, label->back_color,
-        priv->transparent, priv->chinese_font,
-        ascii_font);
 
     label->dirty = 0;
 }
