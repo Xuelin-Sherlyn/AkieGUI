@@ -121,6 +121,11 @@ AkieGUI_ExitResult AkieGUI_Exit(void) {
     AkieGUI_Button_DeInit();
     AkieGUI_Image_DeInit();
     AkieGUI_Progress_DeInit();
+    AkieGUI_Panel_DeInit();
+    AkieGUI_Badge_DeInit();
+    AkieGUI_NumberInput_DeInit();
+    AkieGUI_Table_DeInit();
+    AkieGUI_Canvas_DeInit();
     AkieGUI_Widget_DeInit();
     AkieGUI_FBDeInit();
 

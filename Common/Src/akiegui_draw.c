@@ -43,6 +43,10 @@ void akiegui_draw_reset_clip(void) {
     g_draw_clip.enabled = 0u;
 }
 
+int akiegui_draw_is_clip_enabled(void) {
+    return g_draw_clip.enabled ? 1 : 0;
+}
+
 int akiegui_draw_get_clip(uint16_t *x0, uint16_t *y0, uint16_t *x1, uint16_t *y1) {
     uint32_t cx0 = 0u;
     uint32_t cy0 = 0u;
@@ -124,7 +128,193 @@ void akiegui_draw_rect(
     }
 }
 
-/* 公共字模位图渲染：按帧缓冲边界把 1bpp 字模写入帧缓冲 */
+/* 内部辅助：按已获取的裁剪区写入单个像素 */
+static inline void prv_put_pixel_clipped(
+    void *fb,
+    int32_t x, int32_t y,
+    uint16_t cx0, uint16_t cy0,
+    uint16_t cx1, uint16_t cy1,
+    akiegui_color_t color
+) {
+    if (x < (int32_t)cx0 || x >= (int32_t)cx1) return;
+    if (y < (int32_t)cy0 || y >= (int32_t)cy1) return;
+    akiegui_fb_put_pixel(fb, (uint32_t)y * g_akiegui.fb_width + (uint32_t)x, color);
+}
+
+/* 内部辅助：按已获取的裁剪区绘制水平扫描线 [x0, x1]（含两端） */
+static void prv_draw_hline_clipped(
+    void *fb,
+    int32_t x0, int32_t x1, int32_t y,
+    uint16_t cx0, uint16_t cy0,
+    uint16_t cx1, uint16_t cy1,
+    akiegui_color_t color
+) {
+    uint32_t row_base;
+    int32_t x;
+
+    if (y < (int32_t)cy0 || y >= (int32_t)cy1) return;
+    if (x0 > x1) {
+        int32_t tmp = x0;
+        x0 = x1;
+        x1 = tmp;
+    }
+    if (x1 < (int32_t)cx0 || x0 >= (int32_t)cx1) return;
+    if (x0 < (int32_t)cx0) x0 = (int32_t)cx0;
+    if (x1 >= (int32_t)cx1) x1 = (int32_t)cx1 - 1;
+
+    row_base = (uint32_t)y * g_akiegui.fb_width;
+    for (x = x0; x <= x1; x++) {
+        akiegui_fb_put_pixel(fb, row_base + (uint32_t)x, color);
+    }
+}
+
+void akiegui_draw_pixel(
+    void *fb,
+    int32_t x, int32_t y,
+    akiegui_color_t color
+) {
+    uint16_t cx0, cy0, cx1, cy1;
+    if (fb == NULL) return;
+    if (!akiegui_draw_get_clip(&cx0, &cy0, &cx1, &cy1)) return;
+    prv_put_pixel_clipped(fb, x, y, cx0, cy0, cx1, cy1, color);
+}
+
+void akiegui_draw_line(
+    void *fb,
+    int32_t x0, int32_t y0,
+    int32_t x1, int32_t y1,
+    akiegui_color_t color,
+    uint8_t dashed
+) {
+    uint16_t cx0, cy0, cx1, cy1;
+    int64_t dx, dy, err;
+    int32_t sx, sy;
+    uint32_t step = 0u;
+
+    if (fb == NULL) return;
+    if (!akiegui_draw_get_clip(&cx0, &cy0, &cx1, &cy1)) return;
+
+    /* 包围盒快速拒绝（大幅减少低配 MCU 局部刷新空跑） */
+    if ((x0 < (int32_t)cx0 && x1 < (int32_t)cx0) ||
+        (x0 >= (int32_t)cx1 && x1 >= (int32_t)cx1) ||
+        (y0 < (int32_t)cy0 && y1 < (int32_t)cy0) ||
+        (y0 >= (int32_t)cy1 && y1 >= (int32_t)cy1)) {
+        return;
+    }
+
+    /* 水平 / 垂直实线快速路径（避免 64 位 Bresenham 迭代） */
+    if (!dashed && y0 == y1) {
+        prv_draw_hline_clipped(fb, x0, x1, y0, cx0, cy0, cx1, cy1, color);
+        return;
+    }
+    if (!dashed && x0 == x1) {
+        int32_t ya = (y0 < y1) ? y0 : y1;
+        int32_t yb = (y0 < y1) ? y1 : y0;
+        if (x0 < (int32_t)cx0 || x0 >= (int32_t)cx1) return;
+        if (ya < (int32_t)cy0) ya = (int32_t)cy0;
+        if (yb >= (int32_t)cy1) yb = (int32_t)cy1 - 1;
+        for (int32_t yy = ya; yy <= yb; yy++) {
+            akiegui_fb_put_pixel(fb, (uint32_t)yy * g_akiegui.fb_width + (uint32_t)x0, color);
+        }
+        return;
+    }
+
+    dx = (x1 >= x0) ? ((int64_t)x1 - x0) : ((int64_t)x0 - x1);
+    dy = (y1 >= y0) ? ((int64_t)y1 - y0) : ((int64_t)y0 - y1);
+    sx = (x0 < x1) ? 1 : -1;
+    sy = (y0 < y1) ? 1 : -1;
+    err = dx - dy;
+
+    while (1) {
+        if (!dashed || ((step & 4u) == 0u)) {
+            prv_put_pixel_clipped(fb, x0, y0, cx0, cy0, cx1, cy1, color);
+        }
+        if (x0 == x1 && y0 == y1) break;
+        {
+            int64_t e2 = err * 2;
+            if (e2 > -dy) {
+                err -= dy;
+                x0 += sx;
+            }
+            if (e2 < dx) {
+                err += dx;
+                y0 += sy;
+            }
+        }
+        step++;
+    }
+}
+
+void akiegui_draw_circle(
+    void *fb,
+    int32_t cx, int32_t cy,
+    uint16_t radius,
+    akiegui_color_t color,
+    uint8_t filled
+) {
+    uint16_t cx0, cy0, cx1, cy1;
+    int32_t x, y, err;
+
+    if (fb == NULL) return;
+    if (!akiegui_draw_get_clip(&cx0, &cy0, &cx1, &cy1)) return;
+
+    /* 包围盒快速拒绝 */
+    if ((int64_t)cx + radius < (int64_t)cx0 ||
+        (int64_t)cx - radius >= (int64_t)cx1 ||
+        (int64_t)cy + radius < (int64_t)cy0 ||
+        (int64_t)cy - radius >= (int64_t)cy1) {
+        return;
+    }
+
+    if (radius == 0u) {
+        prv_put_pixel_clipped(fb, cx, cy, cx0, cy0, cx1, cy1, color);
+        return;
+    }
+
+    x = (int32_t)radius;
+    y = 0;
+    err = 1 - x;
+
+    while (x >= y) {
+        if (filled) {
+            prv_draw_hline_clipped(fb, cx - x, cx + x, cy + y, cx0, cy0, cx1, cy1, color);
+            if (y != 0) {
+                prv_draw_hline_clipped(fb, cx - x, cx + x, cy - y, cx0, cy0, cx1, cy1, color);
+            }
+            /* 仅在 x 即将变化（err >= 0）时画 cy ± x，避免重复绘制同一扫描线 */
+            if (err >= 0 && x != y) {
+                prv_draw_hline_clipped(fb, cx - y, cx + y, cy + x, cx0, cy0, cx1, cy1, color);
+                prv_draw_hline_clipped(fb, cx - y, cx + y, cy - x, cx0, cy0, cx1, cy1, color);
+            }
+        } else {
+            /* 空心圆去重（y==0 与 x==y 不重复写点，避免 32bpp 半透明叠色） */
+            prv_put_pixel_clipped(fb, cx + x, cy + y, cx0, cy0, cx1, cy1, color);
+            prv_put_pixel_clipped(fb, cx - x, cy + y, cx0, cy0, cx1, cy1, color);
+            if (y != 0) {
+                prv_put_pixel_clipped(fb, cx + x, cy - y, cx0, cy0, cx1, cy1, color);
+                prv_put_pixel_clipped(fb, cx - x, cy - y, cx0, cy0, cx1, cy1, color);
+            }
+            if (x != y) {
+                prv_put_pixel_clipped(fb, cx + y, cy + x, cx0, cy0, cx1, cy1, color);
+                prv_put_pixel_clipped(fb, cx + y, cy - x, cx0, cy0, cx1, cy1, color);
+                if (y != 0) {
+                    prv_put_pixel_clipped(fb, cx - y, cy + x, cx0, cy0, cx1, cy1, color);
+                    prv_put_pixel_clipped(fb, cx - y, cy - x, cx0, cy0, cx1, cy1, color);
+                }
+            }
+        }
+
+        y++;
+        if (err < 0) {
+            err += 2 * y + 1;
+        } else {
+            x--;
+            err += 2 * (y - x) + 1;
+        }
+    }
+}
+
+/* 公共字模位图渲染：按当前裁剪区把 1bpp 字模写入帧缓冲 */
 static void prv_draw_glyph_bitmap(
     void *fb,
     uint16_t x, uint16_t y,
@@ -140,19 +330,20 @@ static void prv_draw_glyph_bitmap(
     uint16_t bytes_per_row;
     uint16_t row, byte_idx, bit;
 
-    if (fb_width == 0u || fb_height == 0u) return;
-    if (x >= fb_width || y >= fb_height) return;
+    if (!akiegui_draw_get_clip(&clip_x0, &clip_y0, &clip_x1, &clip_y1)) return;
+    if (x >= clip_x1 || y >= clip_y1) return;
+    if ((uint32_t)x + glyph_w <= clip_x0 || (uint32_t)y + glyph_h <= clip_y0) return;
 
-    rows = glyph_h;
-    cols = glyph_w;
-    if ((uint32_t)x + cols > fb_width) cols = (uint16_t)(fb_width - x);
-    if ((uint32_t)y + rows > fb_height) rows = (uint16_t)(fb_height - y);
-    if (cols == 0u || rows == 0u) return;
+    row_start = (y < clip_y0) ? (uint16_t)(clip_y0 - y) : 0u;
+    col_start = (x < clip_x0) ? (uint16_t)(clip_x0 - x) : 0u;
+    row_end = ((uint32_t)y + glyph_h > clip_y1) ? (uint16_t)(clip_y1 - y) : glyph_h;
+    col_end = ((uint32_t)x + glyph_w > clip_x1) ? (uint16_t)(clip_x1 - x) : glyph_w;
+    if (col_start >= col_end || row_start >= row_end) return;
 
     bytes_per_row = (uint16_t)((glyph_w + 7u) / 8u);
 
-    for (row = 0; row < rows; row++) {
-        for (byte_idx = 0; byte_idx < bytes_per_row; byte_idx++) {
+    for (row = row_start; row < row_end; row++) {
+        for (byte_idx = (uint16_t)(col_start / 8u); byte_idx < bytes_per_row; byte_idx++) {
             uint8_t line_byte = bitmap[(uint32_t)row * bytes_per_row + byte_idx];
             uint16_t start_col = (uint16_t)(byte_idx * 8u);
             if (start_col >= col_end) break;
@@ -448,4 +639,36 @@ uint16_t akiegui_text_ellipsis_mixed(char *dst, uint16_t dst_size,
     dst[out + 3] = '\0';
 
     return (uint16_t)((uint32_t)used + ell_w);
+}
+
+void akiegui_draw_string_ellipsis(
+    void *fb,
+    uint16_t x, uint16_t y,
+    uint16_t max_width,
+    uint8_t center,
+    const char *str,
+    akiegui_color_t color,
+    akiegui_color_t bg_color,
+    uint8_t transparent,
+    pFONT *font
+) {
+    char fitted[68];
+    const char *text;
+    uint16_t tw;
+    uint16_t tx;
+
+    if (fb == NULL || str == NULL || str[0] == '\0' || font == NULL || max_width == 0u) {
+        return;
+    }
+
+    text = str;
+    tw = akiegui_text_width(str, font);
+    if (tw > max_width) {
+        tw = akiegui_text_ellipsis(fitted, (uint16_t)sizeof(fitted), str, max_width, font);
+        text = fitted;
+    }
+    if (tw == 0u) return;
+
+    tx = (center && max_width > tw) ? (uint16_t)(x + (max_width - tw) / 2u) : x;
+    akiegui_draw_string(fb, tx, y, text, color, bg_color, transparent, font);
 }

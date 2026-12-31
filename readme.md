@@ -1,6 +1,7 @@
 # AkieGUI:送给各位绘星的嵌入式极简图形库 🍁
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue)](https://www.apache.org/licenses/LICENSE-2.0.html)
+[![Version: v0.9.0](https://img.shields.io/badge/Version-v0.9.0-green)]()
 [![Platform: ARM Cortex-M](https://img.shields.io/badge/Platform-ARM%20Cortex--M-blue)](https://www.arm.com/zh-cn/architecture/cpu/m-profile)
 [![Platform: Risc-V](https://img.shields.io/badge/Platform-Risc--V-purple)](https://riscv.org)
 [![Language: C](https://img.shields.io/badge/Language-%20C-blue)]()
@@ -20,7 +21,10 @@
   - [3. 实现屏幕驱动 (唯一必须写的代码)](#3-实现屏幕驱动-唯一必须写的代码)
 - [📖 API 文档](#-api-文档)
   - [内存管理 API](#内存管理-api)
+- [🧩 控件基类 API](#-控件基类-api)
 - [图形核心 API](#图形核心-api)
+- [错误处理与退出 API](#错误处理与退出-api)
+- [已实现的控件 API](#已实现的控件-api)
 - [🔧 移植指南](#-移植指南)
   - [步骤1：实现发送函数](#步骤1实现发送函数)
   - [步骤2：处理TE信号（可选）](#步骤2处理te信号可选)
@@ -124,9 +128,24 @@ AkieGUI 的每一行代码都来自实际项目中的痛点：
     |   │   └── Label/
     |   │   │   ├── akiegui_label.h
     |   │   │   └── akiegui_label.c
-    |   │   └── Progress/
-    |   │       ├── akiegui_progress.h
-    |   │       └── akiegui_progress.c
+    |   │   ├── Progress/
+    |   │   │   ├── akiegui_progress.h
+    |   │   │   └── akiegui_progress.c
+    |   │   ├── Panel/
+    |   │   │   ├── akiegui_panel.h
+    |   │   │   └── akiegui_panel.c
+    |   │   ├── Badge/
+    |   │   │   ├── akiegui_badge.h
+    |   │   │   └── akiegui_badge.c
+    |   │   ├── NumberInput/
+    |   │   │   ├── akiegui_number_input.h
+    |   │   │   └── akiegui_number_input.c
+    |   │   ├── Table/
+    |   │   │   ├── akiegui_table.h
+    |   │   │   └── akiegui_table.c
+    |   │   └── Canvas/
+    |   │       ├── akiegui_canvas.h
+    |   │       └── akiegui_canvas.c
     |   │    
     |   ├── Fonts/                      # 字库
     |   │   ├── akiegui_font_ascii.c
@@ -232,9 +251,14 @@ AKIEGUI_BLACK    0xFF000000
 | 函数 | 描述 |
 |------|------|
 | `akiegui_draw_rect(fb, x, y, w, h, color)` | 绘制矩形 |
+| `akiegui_draw_border(fb, x, y, w, h, bw, color)` | 绘制矩形边框 |
+| `akiegui_draw_pixel(fb, x, y, color)` | 绘制单像素（受裁剪区约束） |
+| `akiegui_draw_line(fb, x0, y0, x1, y1, color, dashed)` | 绘制整数直线（`dashed=0` 实线，非 0 虚线） |
+| `akiegui_draw_circle(fb, cx, cy, r, color, filled)` | 绘制整数圆形（`filled=0` 空心，非 0 实心） |
 | `akiegui_draw_char(fb, x, y, ch, color, bg, transparent, font)` | 绘制单个字符 |
 | `akiegui_draw_chinese_char(fb, x, y, ch, color, bg, transparent, font)` | 绘制单个中文字符 |
 | `akiegui_draw_string(fb, x, y, str, color, bg, transparent, font)` | 绘制字符串 |
+| `akiegui_draw_string_ellipsis(fb, x, y, max_w, center, str, ...)` | 限宽绘制字符串（超宽自动加 `...`） |
 | `akiegui_draw_chinese_string(fb, x, y, str, color, bg, transparent, font)` | 绘制中文字符串 |
 | `akiegui_text_width(str, font)` | 计算字符串宽度 |
 
@@ -266,6 +290,16 @@ AKIEGUI_BLACK    0xFF000000
 | `AkieGUI_WaitTE()` | 等待传输完成 |
 | `AkieGUI_TransmitEnd()` | 必须在中断调用！通知传输完成 |
 
+## 错误处理与退出 API
+| 函数 / 宏 | 描述 |
+|-------------|----------------|
+| `AkieGUI_SetErrorHandler(fn, user)` | 注册错误回调，接收 `AkieGUI_ErrorInfo`（错误码、上下文、是否致命） |
+| `AkieGUI_SetExitHandler(fn, user)` | 注册正常退出回调，在 `AkieGUI_Exit()` 释放显存与控件前触发 |
+| `AkieGUI_Exit()` | 安全退出：等待传输完成、重置所有控件池并释放帧缓冲 |
+| `AkieGUI_GetLastError()` | 查询最近一次记录的 `AkieGUI_ErrorCode` 错误码 |
+| `AkieGUI_GetLastErrorInfo()` | 查询最近一次记录的 `const AkieGUI_ErrorInfo *` 详情 |
+| `AKIEGUI_ERROR_TRACE` | 编译期宏（默认 `0`）；置 `1` 时在 `AkieGUI_ErrorInfo.site` 附带 `file/func/line` 定位 |
+
 ## 已实现的控件 API
 | 控件 | 函数 | 描述 |
 |------|------|------|
@@ -286,6 +320,21 @@ AKIEGUI_BLACK    0xFF000000
 | | `AkieGUI_Progress_SetMax(progress, max)` | 设置进度条最大值 |
 | | `AkieGUI_Progress_ShowPercent(progress, enable, font, text_color)` | 显示进度条数值文本 |
 | | `AkieGUI_Progress_SetColor(progress, color)` | 设置进度条颜色 |
+| **面板** | `AkieGUI_Panel_Create(x, y, w, h, bg, border, bw)` | 创建面板容器（默认位于 `AKIEGUI_LAYER_PANEL` 层） |
+| | `AkieGUI_Panel_SetTitle(panel, title, color, font)` | 设置面板顶部标题与分隔线 |
+| | `AkieGUI_Panel_SetColors(panel, bg, border, bw)` | 更新面板背景与边框样式 |
+| **徽标** | `AkieGUI_Badge_Create(x, y, w, h, text, dot, fg, bg, font)` | 创建状态圆点 / 胶囊徽标（空文本为纯圆点） |
+| | `AkieGUI_Badge_SetState(badge, dot_color, text)` | 更新状态点颜色与文字（无变化自动早退） |
+| | `AkieGUI_Badge_SetColors(badge, dot, fg, bg)` | 更新圆点、文字与背景颜色 |
+| **数字步进框** | `AkieGUI_NumberInput_Create(x, y, w, h, val, min, max, step, dec, fg, bg, btn_bg, font)` | 创建纯整数定点步进框（含左右 `[-]`/`[+]` 点击区） |
+| | `AkieGUI_NumberInput_SetValue / Step / GetValue` | 设置、步进或读取当前定点数（自动钳位） |
+| | `AkieGUI_NumberInput_SetUnit / SetOnChange` | 设置单位后缀与值变更回调 |
+| **表格** | `AkieGUI_Table_Create(x, y, w, h, rows, cols, fg, bg, grid, font)` | 创建静态网格表格（第 0 行为表头） |
+| | `AkieGUI_Table_SetCell(table, r, c, text)` | 更新单元格（无变化早退，仅局部标脏该单元格） |
+| | `AkieGUI_Table_SetColWidths / SetHeaderStyle` | 自定义列宽与表头样式 |
+| **画布** | `AkieGUI_Canvas_Create(x, y, w, h, bg, border, on_draw)` | 创建 2D 画布（回调内自动约束裁剪区不越界） |
+| | `AkieGUI_Canvas_SetOnTouch(canvas, on_touch)` | 注册画布内相对坐标点击回调 |
+| | `AkieGUI_Canvas_DrawSeries(fb, x, y, w, h, samples, n, min, max, color, dashed)` | 纯整数多通道实时折线绘制辅助 |
 
 ### 图片格式
 ```c
